@@ -22,12 +22,12 @@ Laudro is the backend for restaurant websites. A site reads restaurant data and 
 
 ## Packages
 
-| You build                      | Use                                                                                                                                          |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| You build                      | Use                                                                                                            |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | A Next.js site (recommended)   | `@laudrohq/sdk/next` for calls, `@laudrohq/site-kit` for logic, `@laudrohq/site-kit/server` for route handlers |
-| Server code in another runtime | `@laudrohq/sdk/core` (no Next, no `server-only`)                                                                                   |
-| Browser form code              | `@laudrohq/site-kit/client` hooks, `@laudrohq/sdk/forms`                                                                 |
-| Raw HTTP                       | `GET /v1/openapi.json`                                                                                                                       |
+| Server code in another runtime | `@laudrohq/sdk/core` (no Next, no `server-only`)                                                               |
+| Browser form code              | `@laudrohq/site-kit/client` hooks, `@laudrohq/sdk/forms`                                                       |
+| Raw HTTP                       | `GET /v1/openapi.json`                                                                                         |
 
 Create one client on the server: `createClient({ apiUrl, secret })` with `LAUDRO_API_URL` and `LAUDRO_SITE_SECRET`. The type is `LaudroClient`, errors are `LaudroApiError`, the form hook is `useLaudroForm`. The `Rb*` names and `useRbForm` are deprecated aliases.
 
@@ -63,5 +63,4 @@ To add a language to the template site: run `laudro lang add <code>`, and add th
 
 ## Verify with laudro doctor
 
-Run `laudro doctor` in the site folder (add `--json` for an agent; `--production` before go-live). It checks the env, the site secret against the API, the restaurant status and the SDK version. Exit code 0 means no check failed; 1 means at least one did. Then run the site's own checks: `pnpm typecheck`, `pnpm test` and `pnpm build`. A demo resto sends no messages to guests (the worker records them as "would send"), so a request you post shows up in the console inbox and in `laudro requests list` (demo only).
-
+Run `laudro doctor` in the site folder (add `--json` for an agent; `--production` before go-live). It checks the env, the site secret against the API, the restaurant status and the SDK version. Exit code 0 means no check failed; 1 means at least one did. Then run the site's own checks: `pnpm typecheck`, `pnpm test` and `pnpm build`. A demo resto sends no messages to guests (Laudro records them as "would send"), so a request you post shows up in the console inbox and in `laudro requests list` (demo only).

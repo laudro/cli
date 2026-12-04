@@ -27,14 +27,14 @@ if (!hasLunchOffer(lunch)) {
 
 ## Week page
 
-A page that reads `?week=` from `searchParams` must be dynamic (ISR pages fail the build otherwise). A week the API refuses (status 400) is a 404, not a 500. `laudro.lunch({ week })` answers a `LunchWeekResponse`; without `week` it answers a `LunchDayResponse` (both exported from `@laudrohq/sdk`). The site base already has this page in `src/app/[lang]/lunch/page.tsx` (`/louna` in et, `/lunch` in en); the sample below shows how it works. `getLunchWeek(lang, week)` in `src/lib/data.ts` makes the call.
+A page that reads `?week=` from `searchParams` must be dynamic (ISR pages fail the build otherwise). A week the API refuses (status 400) is a 404, not a 500. `laudro.lunch({ week })` answers a `LunchWeekResponse`; without `week` it answers a `LunchDayResponse` (both exported from `@laudrohq/sdk`). The `laudro init` template already has this page in `src/app/[lang]/lunch/page.tsx` (`/louna` in et, `/lunch` in en); the sample below shows how it works. `getLunchWeek(lang, week)` in `src/lib/data.ts` makes the call.
 
 ```tsx
 import { LaudroApiError } from "@laudrohq/sdk/next";
 import { addIsoWeeks, hasLunchFrom, isoWeek, lunchEmpty } from "@laudrohq/site-kit";
 import { notFound } from "next/navigation";
 import { getLunchWeek, getSite, getToday } from "@/lib/data";
-import { langOf } from "@/lib/lang";
+import { langOf } from "@/lib/site-langs";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +62,9 @@ export default async function LunchWeekPage({
     if (e instanceof LaudroApiError && e.status === 400) notFound();
     throw e;
   }
-  const empty = lunch.days.some((day) => day.offer) ? null : lunchEmpty(lunch, lang, { week: true });
+  const empty = lunch.days.some((day) => day.offer)
+    ? null
+    : lunchEmpty(lunch, lang, { week: true });
   return (
     <main>
       <a href={`?week=${addIsoWeeks(week, -1)}`}>Previous</a>

@@ -1,20 +1,20 @@
 {
   "site": {
     "github": "laudro/site-base",
-    "ref": "v0.1.0",
-    "asset": "site-base-v0.1.0.tar.gz",
-    "sha256": "3ac34f9bf446956b57076876362c65a1c1483b86ae1441f7303d50e10a79cbb9"
+    "ref": "v0.1.1",
+    "asset": "site-base-v0.1.1.tar.gz",
+    "sha256": "c387283964090c5fb1a737575b44d99bcd3f0d88955c69e7c24fca4d81d6c0dd"
   },
-  "skill": { "npm": "@laudrohq/skill", "version": "0.1.0", "integrity": "sha512-9UZPgdioTYjP0/M9ntFkPLpLH/aGRQ6dq/Fw8jqf6sOzJaKngUJGxVBR5pq/ruy/2H8cbJq30fDIwxVVt421VA==" },
+  "skill": { "npm": "@laudrohq/skill", "version": "0.1.2", "integrity": "sha512-XsYlWDVDGxYyYrBV6RugTnZ/pHM11dZm+qzcDBZVu8SC4sRpcAhCe7YKU/I/oPq+xlxo/lkfLzAA9oiPKuPhbg==" },
   "sitePacks": {
     "npm": "@laudrohq/site-kit",
-    "version": "0.12.2",
-    "integrity": "sha512-LofnYRixo2PZe5Yi7KU+/m8Z/baRtStYSuQT0QnTC7FXKSf1c+f53Z7V+kX3H1YqCvbHJ4zb7/RiZZEnVrZuJw==",
+    "version": "0.12.3",
+    "integrity": "sha512-i2NqHacyoddd/Pg224jyE7Zv4JNE3tuChXTulfXr81dj9PCs98kJ8kJUWrfSzhOObiNhPa7V7yUIOlxoZSKVzw==",
     "dir": "dist/messages"
   },
   "manageOpenAPI": { "npm": "@laudrohq/contracts", "version": "0.1.0", "integrity": "sha512-JoqcSz+marbrovPZ2FeO9aGYDcFrUkPBbGY9sK9uNXqQTZuer5A5IVZNcPJvL5j4QLIc12yUVRmfZ90mHiBZBg==" },
   "versions": {
-    "sdk": { "version": "0.10.2" },
-    "siteKit": { "version": "0.12.2" }
+    "sdk": { "version": "0.10.3" },
+    "siteKit": { "version": "0.12.3" }
   }
 }

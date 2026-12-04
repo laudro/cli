@@ -1,0 +1,24 @@
+# deps
+node_modules/
+
+# build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# tests
+coverage/
+
+# env (only the example is committed)
+.env
+.env.*
+!.env.example
+
+# logs / os
+*.log
+npm-debug.log*
+.DS_Store
+.vercel/

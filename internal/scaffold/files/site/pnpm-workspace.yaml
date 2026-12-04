@@ -1,0 +1,16 @@
+# This folder is the only package.
+packages:
+  - "."
+# pnpm settings for this site.
+# pnpm holds back packages that are less than a day old. A new Laudro release must install at once.
+minimumReleaseAgeExclude:
+  - "@laudrohq/sdk"
+  - "@laudrohq/site-kit"
+# eslint-config-next plugins declare eslint peers up to ^9; the site uses eslint 10.
+peerDependencyRules:
+  allowedVersions:
+    eslint: "10"
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver

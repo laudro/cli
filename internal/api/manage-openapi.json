@@ -1,0 +1,1571 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Laudro management API",
+    "version": "1.0.0",
+    "description": "Used by the `laudro` CLI. Authenticated with a CLI token (`lcli_...`) from the device code login. A site secret does not work here."
+  },
+  "servers": [{ "url": "https://api.example.com/manage/v1" }],
+  "security": [{ "bearerAuth": [] }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "CLI token (lcli_...). Get one with `laudro auth login`."
+      }
+    },
+    "parameters": {
+      "IdempotencyKeyRequired": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Required (428 without it). 1 to 255 printable ASCII characters. Keys are per token and last 24 hours. Repeating a key with the same body replays the stored response (same status, header `Idempotent-Replayed: true`). A different body returns 422. While the first request still runs, a repeat returns 409 with `Retry-After`. A failed request frees the key.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7E]{1,255}$"
+        }
+      },
+      "IdempotencyKeyOptional": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Optional. 1 to 255 printable ASCII characters. Keys are per token and last 24 hours. Repeating a key with the same body replays the stored response (same status, header `Idempotent-Replayed: true`). A different body returns 422. While the first request still runs, a repeat returns 409 with `Retry-After`. A failed request frees the key.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7E]{1,255}$"
+        }
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+          "detail": { "type": "string" },
+          "instance": { "type": "string" },
+          "errors": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProblemFieldError" }
+          }
+        },
+        "required": ["type", "title", "status"],
+        "additionalProperties": false
+      },
+      "ProblemFieldError": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "minimum": {
+            "description": "The smallest allowed value or size, for a size error.",
+            "type": "number"
+          },
+          "maximum": {
+            "description": "The largest allowed value or size, for a size error.",
+            "type": "number"
+          }
+        },
+        "required": ["path", "code", "message"],
+        "additionalProperties": false
+      },
+      "DeviceStartResponse": {
+        "type": "object",
+        "properties": {
+          "deviceCode": {
+            "type": "string",
+            "description": "Secret. Only the CLI polls with it; never show it."
+          },
+          "userCode": {
+            "type": "string",
+            "description": "Short code the developer types on the approve page (XXXX-XXXX)."
+          },
+          "verificationUri": {
+            "type": "string",
+            "description": "The approve page. It never carries a code."
+          },
+          "expiresIn": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Seconds until the device code expires."
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Seconds between polls."
+          }
+        },
+        "required": ["deviceCode", "userCode", "verificationUri", "expiresIn", "interval"],
+        "additionalProperties": false
+      },
+      "TokenPending": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "const": "pending" },
+          "interval": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["status", "interval"],
+        "additionalProperties": false
+      },
+      "TokenIssued": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "const": "ok" },
+          "token": { "type": "string", "description": "The CLI token (lcli_...). Returned once." },
+          "tokenId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": ["status", "token", "tokenId", "expiresAt"],
+        "additionalProperties": false
+      },
+      "TokenExchangeResponse": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/TokenPending" },
+          { "$ref": "#/components/schemas/TokenIssued" }
+        ]
+      },
+      "ManageOrganisation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": { "type": "string" },
+          "role": { "type": "string", "enum": ["owner", "manager", "staff", "agency", "developer"] }
+        },
+        "required": ["id", "name", "role"],
+        "additionalProperties": false
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tokenId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["restaurants:read", "restaurants:write", "sites:write"]
+            }
+          },
+          "tokenExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "developer": {
+            "type": "object",
+            "properties": {
+              "approved": { "type": "boolean" },
+              "demoLimit": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many demo restaurants the developer may have."
+              }
+            },
+            "required": ["approved", "demoLimit"],
+            "additionalProperties": false
+          },
+          "organisations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ManageOrganisation" }
+          }
+        },
+        "required": ["userId", "tokenId", "scopes", "tokenExpiresAt", "developer", "organisations"],
+        "additionalProperties": false
+      },
+      "OrganisationsResponse": {
+        "type": "object",
+        "properties": {
+          "organisations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ManageOrganisation" }
+          }
+        },
+        "required": ["organisations"],
+        "additionalProperties": false
+      },
+      "CreateOrganisationResponse": {
+        "type": "object",
+        "properties": { "organisation": { "$ref": "#/components/schemas/ManageOrganisation" } },
+        "required": ["organisation"],
+        "additionalProperties": false
+      },
+      "ManageRestaurant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": { "type": "string" },
+          "organisationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": { "type": "string", "enum": ["demo", "live", "paused"] },
+          "demoEndsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              { "type": "null" }
+            ],
+            "description": "End of the demo time limit. Null when there is no limit, the restaurant is not a demo, or you have only the restaurant-level developer role on it (that role cannot read the limit)."
+          },
+          "sitesCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "default_lang": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "description": "The source language of the restaurant's content."
+          },
+          "languages": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+            "description": "Every language the restaurant serves. Holds default_lang."
+          },
+          "language_settings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/LanguageSetting" },
+            "description": "For each code in languages: web says whether the restaurant's site serves it, console whether the staff console offers it."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "organisationId",
+          "status",
+          "demoEndsAt",
+          "sitesCount",
+          "default_lang",
+          "languages",
+          "language_settings"
+        ],
+        "additionalProperties": false
+      },
+      "LanguageSetting": {
+        "type": "object",
+        "properties": {
+          "lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+          "web": {
+            "type": "boolean",
+            "description": "The restaurant's site serves this language."
+          },
+          "console": { "type": "boolean", "description": "The staff console offers this language." }
+        },
+        "required": ["lang", "web", "console"],
+        "additionalProperties": false
+      },
+      "RestaurantsResponse": {
+        "type": "object",
+        "properties": {
+          "restaurants": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ManageRestaurant" }
+          }
+        },
+        "required": ["restaurants"],
+        "additionalProperties": false
+      },
+      "CreateRestaurantResponse": {
+        "type": "object",
+        "properties": { "restaurant": { "$ref": "#/components/schemas/ManageRestaurant" } },
+        "required": ["restaurant"],
+        "additionalProperties": false
+      },
+      "ResetDemoResponse": {
+        "type": "object",
+        "properties": {
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "reset": { "type": "boolean", "const": true }
+        },
+        "required": ["restaurantId", "reset"],
+        "additionalProperties": false
+      },
+      "LanguagesResponse": {
+        "type": "object",
+        "properties": {
+          "default_lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+          "languages": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" }
+          }
+        },
+        "required": ["default_lang", "languages"],
+        "additionalProperties": false
+      },
+      "ManageSite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "domain": { "type": ["string", "null"] }
+        },
+        "required": ["id", "restaurantId", "domain"],
+        "additionalProperties": false
+      },
+      "CreateSiteResponse": {
+        "type": "object",
+        "properties": {
+          "site": { "$ref": "#/components/schemas/ManageSite" },
+          "secret": {
+            "description": "The site secret (lds_live_...), shown once. It is never stored, so it is null on an idempotent replay (`replayed: true`). Make a new site if the first response was lost.",
+            "type": ["string", "null"]
+          },
+          "replayed": { "type": "boolean" }
+        },
+        "required": ["site", "secret", "replayed"],
+        "additionalProperties": false
+      },
+      "SetBookingManagePathResponse": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "bookingManagePath": { "type": ["string", "null"] }
+        },
+        "required": ["siteId", "restaurantId", "bookingManagePath"],
+        "additionalProperties": false
+      },
+      "ManageRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": { "type": "string", "enum": ["booking", "event", "contact"] },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "status": { "type": "string" },
+          "spam": { "type": "boolean", "description": "The request was flagged as probable spam." },
+          "guestName": { "type": ["string", "null"] },
+          "date": {
+            "description": "Booking date or event date (YYYY-MM-DD). Not for contact.",
+            "type": "string"
+          },
+          "time": { "description": "Booking time (HH:MM). Bookings only.", "type": "string" },
+          "partySize": {
+            "description": "Party size (booking) or guests (event).",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["id", "kind", "createdAt", "status", "spam", "guestName"],
+        "additionalProperties": false
+      },
+      "RequestsResponse": {
+        "type": "object",
+        "properties": {
+          "requests": { "type": "array", "items": { "$ref": "#/components/schemas/ManageRequest" } }
+        },
+        "required": ["requests"],
+        "additionalProperties": false,
+        "description": "The newest 20 of each kind, newest first. Never a phone number, an email or message text."
+      },
+      "DeviceStartBody": {
+        "type": "object",
+        "properties": {
+          "deviceName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Shown to the developer on the approve page. Laudro does not verify it."
+          }
+        },
+        "required": ["deviceName"],
+        "additionalProperties": false
+      },
+      "TokenExchangeBody": {
+        "type": "object",
+        "properties": { "deviceCode": { "type": "string", "minLength": 1, "maxLength": 200 } },
+        "required": ["deviceCode"],
+        "additionalProperties": false
+      },
+      "CreateOrganisationBody": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 120 } },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "CreateRestaurantBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "demo": {
+            "type": "boolean",
+            "const": true,
+            "description": "Only demo restaurants can be made here."
+          },
+          "organisationId": {
+            "description": "Put the restaurant in this organisation (you need organisation-level agency in it). Without it, a new organisation named like the restaurant is made.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "default_lang": {
+            "description": "The language of the content you write. Without it: en. languages starts as just this code.",
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+          }
+        },
+        "required": ["name", "demo"],
+        "additionalProperties": false
+      },
+      "LanguageBody": {
+        "type": "object",
+        "properties": { "lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" } },
+        "required": ["lang"],
+        "additionalProperties": false
+      },
+      "CreateSiteBody": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "description": "Host name of the site, lower case, no scheme, port or path.",
+            "anyOf": [{ "type": "string", "maxLength": 253 }, { "type": "null" }]
+          },
+          "webhookUrl": {
+            "description": "https URL for content webhooks.",
+            "anyOf": [{ "type": "string", "maxLength": 2048 }, { "type": "null" }]
+          },
+          "turnstileEnabled": { "default": false, "type": "boolean" },
+          "bookingManagePath": {
+            "description": "Path of the guest booking page on the site, for the manage link in guest messages. Starts with /, has {token} exactly once, may have {lang}, only letters, digits and ._~/-. Example: /{lang}/booking/{token}.",
+            "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SetBookingManagePathBody": {
+        "type": "object",
+        "properties": {
+          "bookingManagePath": {
+            "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+            "description": "Path of the guest booking page on the site, or null to clear it (guests then get the Laudro page). Starts with /, has {token} exactly once, may have {lang}, only letters, digits and ._~/-. Example: /{lang}/booking/{token}."
+          }
+        },
+        "required": ["bookingManagePath"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "paths": {
+    "/auth/device": {
+      "post": {
+        "operationId": "startDeviceLogin",
+        "summary": "Start a device code login. 20 per 10 minutes per IP.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DeviceStartResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DeviceStartBody" } }
+          }
+        }
+      }
+    },
+    "/auth/token": {
+      "post": {
+        "operationId": "exchangeDeviceCode",
+        "summary": "Poll with the device code. `pending` until the developer approves, then the token once. 300 per 10 minutes per IP.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenExchangeResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body, or the code is unusable: type ends with `device_denied`, `device_expired` or `device_invalid`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TokenExchangeBody" } }
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "The developer behind the token, with the token's scopes and expiry. No email.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MeResponse" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:read"
+      }
+    },
+    "/organisations": {
+      "get": {
+        "operationId": "listOrganisations",
+        "summary": "Organisations where the developer has an organisation-level role. You can add restaurants only where the role is agency.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganisationsResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:read"
+      },
+      "post": {
+        "operationId": "createOrganisation",
+        "summary": "Make an organisation. You get the agency role in it. Idempotency-Key required. 10 per hour and 30 per day per user.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKeyRequired" }],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateOrganisationResponse" }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` when this response replays an earlier request with the same key.",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "You are not an approved developer, or may not make organisations",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "A request with this Idempotency-Key is still in progress",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "428": {
+            "description": "Idempotency-Key header missing (`idempotency_key_required`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateOrganisationBody" }
+            }
+          }
+        }
+      }
+    },
+    "/restaurants": {
+      "get": {
+        "operationId": "listRestaurants",
+        "summary": "Restaurants the developer can see, in every organisation. `language_settings` says per language whether the site (`web`) and the console (`console`) use it.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestaurantsResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:read"
+      },
+      "post": {
+        "operationId": "createRestaurant",
+        "summary": "Make a demo restaurant with demo content. Idempotency-Key required. 10 per hour per token.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKeyRequired" }],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateRestaurantResponse" }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` when this response replays an earlier request with the same key.",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "organisationId is unknown, or you do not have the agency role in it",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Demo limit reached (type ends with `demo_limit`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "428": {
+            "description": "Idempotency-Key header missing (`idempotency_key_required`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateRestaurantBody" }
+            }
+          }
+        }
+      }
+    },
+    "/restaurants/{id}": {
+      "delete": {
+        "operationId": "deleteRestaurant",
+        "summary": "Delete a demo restaurant and everything in it. Only a demo restaurant can be deleted. A live or paused restaurant is refused (`not_demo`) and cannot be deleted from the CLI or the developer site. 20 per hour per developer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Deleted. No body." },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "You can see the restaurant but lack the agency role on its org (type ends with `forbidden`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant, or one you may not see",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The restaurant is not a demo (type ends with `not_demo`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write"
+      }
+    },
+    "/restaurants/{id}/demo/reset": {
+      "post": {
+        "operationId": "resetDemo",
+        "summary": "Delete the content and requests of a demo restaurant and fill the demo content again. Keeps sites and keys. 3 per hour and 10 per day per token.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ResetDemoResponse" } }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` when this response replays an earlier request with the same key.",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The restaurant is not a demo",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write"
+      }
+    },
+    "/restaurants/{id}/requests": {
+      "get": {
+        "operationId": "listRequests",
+        "summary": "The newest 20 booking, event and contact requests (each kind) of a demo restaurant, newest first. Only the guest name, never a phone number, an email or message text.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Only this kind. Without it, all three kinds.",
+            "schema": {
+              "description": "Only this kind. Without it, all three kinds.",
+              "type": "string",
+              "enum": ["booking", "event", "contact"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RequestsResponse" } }
+            }
+          },
+          "400": {
+            "description": "Bad `kind`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The restaurant is not a demo (type ends with `not_demo`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:read"
+      }
+    },
+    "/restaurants/{id}/languages": {
+      "post": {
+        "operationId": "addLanguage",
+        "summary": "Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "default_lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+                    "languages": {
+                      "type": "array",
+                      "items": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" }
+                    },
+                    "pack": {
+                      "type": "string",
+                      "enum": ["builtin", "approved", "none"],
+                      "description": "Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draft_url."
+                    },
+                    "draft_url": {
+                      "description": "Only when pack is none: the developer site page where the language words are drafted and approved.",
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": ["default_lang", "languages", "pack"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The restaurant already has 20 languages (type ends with `conflict`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/LanguageBody" } }
+          }
+        }
+      }
+    },
+    "/restaurants/{id}/languages/{lang}": {
+      "delete": {
+        "operationId": "removeLanguage",
+        "summary": "Take a language off `languages`. Its translations stay, so adding it again brings them back. The default language cannot be removed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LanguagesResponse" } }
+            }
+          },
+          "400": {
+            "description": "Bad language code",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The language is the default language (type ends with `conflict`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write"
+      }
+    },
+    "/restaurants/{id}/language-packs/{lang}/site": {
+      "get": {
+        "operationId": "getSitePack",
+        "summary": "The approved site words of a language as a nested tree, over the English words (a word not approved yet is English). Never a draft. The words belong to the organisation of the restaurant.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The version of the newest approved site part."
+                    },
+                    "words": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": {},
+                      "description": "The site words as a nested tree, the same shape as the English messages file. A word that is not approved yet is the English word."
+                    }
+                  },
+                  "required": ["lang", "version", "words"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad language code",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant, or no approved site words for this language",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:read"
+      }
+    },
+    "/restaurants/{id}/default-lang": {
+      "put": {
+        "operationId": "setDefaultLang",
+        "summary": "Change the default language. Only a demo restaurant: a live or paused one is refused. The new default is added to `languages` when it is missing. Text already in the restaurant stays as it is.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LanguagesResponse" } }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The restaurant is not a demo (type ends with `not_demo`), or the new default would make it 21 languages (type ends with `conflict`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/LanguageBody" } }
+          }
+        }
+      }
+    },
+    "/restaurants/{id}/sites": {
+      "post": {
+        "operationId": "createSite",
+        "summary": "Make a site and its secret. The secret is returned once. Idempotency-Key required. 20 per hour per token.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateSiteResponse" }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` when this response replays an earlier request with the same key.",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "A request with this Idempotency-Key is still in progress",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "428": {
+            "description": "Idempotency-Key header missing (`idempotency_key_required`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "sites:write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CreateSiteBody" } }
+          }
+        }
+      }
+    },
+    "/restaurants/{id}/sites/{siteId}/booking-manage-path": {
+      "put": {
+        "operationId": "setBookingManagePath",
+        "summary": "Set the path of the guest booking page on the site, or clear it with null. The manage link in guest messages is the site domain plus this path, with `{token}` and `{lang}` filled in. Without a path or without a domain, guests get the Laudro page. 30 per hour per developer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SetBookingManagePathResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant or site",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The site is disabled: only Laudro can change it (type ends with `conflict`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Field errors",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "sites:write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SetBookingManagePathBody" }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "getManageSchema",
+        "summary": "This OpenAPI 3.1 document.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "propertyNames": { "type": "string" },
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  }
+}

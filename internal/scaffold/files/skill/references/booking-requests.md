@@ -44,7 +44,7 @@ export const POST = createFormHandler({ client, kind: "booking" });
 - `hp` is a hidden honeypot. Keep it in the form, empty, and hidden from people. A filled `hp` is dropped. The API answers a dropped request with the same 200 and an id as a real request, and your route (`createFormHandler`) answers 201 with an id, also for a dropped request, so a bot cannot tell. On a demo site the 201 body also has `dropped` with the reason, and the route forwards the header `laudro-debug: dropped=<reason>`: check it in the browser network tab. The dev server log also shows the reason. A dropped post (for example a form token less than 4 s old) is answered before the booking rules run, so it never shows a rule error. Wait 4 s after `/api/form-token` before a test post. A 201 does not prove that the request was stored. To check, read the `laudro-debug` header (demo site) or run `laudro requests list`.
 - `t` is the form token. Make it on the server with `signFormToken(secret)` and send it back with the form. The API drops a form sent less than 3 seconds or more than 2 hours after the token. The site kit route `createFormTokenHandler` makes it; the hook `useFormToken` from `@laudrohq/site-kit/client` fetches it.
 - `turnstile_token` is needed only when the site has Turnstile on.
-- A write sends an `Idempotency-Key` automatically, so a retry does not create a second request. Do not make a new key for a retry. Each new send makes a new request, and staff see each one: the same booking sent twice is two requests. The starter form disables its button while it sends.
+- A write sends an `Idempotency-Key` automatically, so a retry does not create a second request. Do not make a new key for a retry. Each new send makes a new request, and staff see each one: the same booking sent twice is two requests. The form in the `laudro init` template disables its button while it sends.
 
 ## Wire format
 
@@ -67,7 +67,7 @@ curl -i -X POST http://localhost:3210/api/booking \
 
 ## Test phone number
 
-The API checks the phone with `libphonenumber-js` and the default region EE. `+372 5555 0000` (a made-up test number) passes. Fake providers run locally, so nothing is sent to it. The demo restaurant's own phone `+37200000000` is an obvious fake on purpose and fails the API phone check, so tests should use `+372 5555 0000`.
+The API checks that the phone number is valid. A number without a country code is read as an Estonian (+372) number. `+372 5555 0000` (a made-up test number) passes. A demo resto sends no messages to guests, so nothing is sent to it. The demo restaurant's own phone `+37200000000` is an obvious fake on purpose and fails the API phone check, so tests should use `+372 5555 0000`.
 
 ## Client checks
 

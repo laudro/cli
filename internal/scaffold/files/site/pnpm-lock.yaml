@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@laudrohq/sdk':
-        specifier: ^0.10.2
-        version: 0.10.2
+        specifier: ^0.10.3
+        version: 0.10.3
       '@laudrohq/site-kit':
-        specifier: ^0.12.2
-        version: 0.12.2(next@16.4.6(@babel/core@7.29.17)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^0.12.3
+        version: 0.12.3(next@16.4.6(@babel/core@7.29.17)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.17)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -360,11 +360,13 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@laudrohq/sdk@0.10.2':
-    resolution: {integrity: sha512-1avzLHAAIeLMZIJWkLb+suVgHJ0ibmP7pkYit8ondwGXZWWtnG/rEbAEHIPtYWkFe/jLky3FHAWKsCdnGRtCNg==}
+  '@laudrohq/sdk@0.10.3':
+    resolution: {integrity: sha512-9ov9WVfW8hgNnTVOyT2jVmMXD+L4h3nVhjYtli4zrQa/dkkW8NSVePpU8T4L4noWacY8ImSrnNgLktm2pe8FdQ==}
+    engines: {node: '>=22.12.0'}
 
-  '@laudrohq/site-kit@0.12.2':
-    resolution: {integrity: sha512-LofnYRixo2PZe5Yi7KU+/m8Z/baRtStYSuQT0QnTC7FXKSf1c+f53Z7V+kX3H1YqCvbHJ4zb7/RiZZEnVrZuJw==}
+  '@laudrohq/site-kit@0.12.3':
+    resolution: {integrity: sha512-i2NqHacyoddd/Pg224jyE7Zv4JNE3tuChXTulfXr81dj9PCs98kJ8kJUWrfSzhOObiNhPa7V7yUIOlxoZSKVzw==}
+    engines: {node: '>=22.12.0'}
     peerDependencies:
       next: '>=16'
       react: '>=19'
@@ -2394,19 +2396,20 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@laudrohq/sdk@0.10.2':
+  '@laudrohq/sdk@0.10.3':
     dependencies:
       server-only: 0.0.1
       zod: 4.6.7
 
-  '@laudrohq/site-kit@0.12.2(next@16.4.6(@babel/core@7.29.17)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@laudrohq/site-kit@0.12.3(next@16.4.6(@babel/core@7.29.17)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@date-fns/tz': 1.5.0
-      '@laudrohq/sdk': 0.10.2
+      '@laudrohq/sdk': 0.10.3
       date-fns: 4.4.0
       next: 16.4.6(@babel/core@7.29.17)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       server-only: 0.0.1
+      zod: 4.6.7
 
   '@next/env@16.4.6': {}
 
@@ -3060,7 +3063,7 @@ snapshots:
       eslint: 10.16.0
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0)
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.16.0)
       eslint-plugin-react: 7.37.5(eslint@10.16.0)
       eslint-plugin-react-hooks: 7.1.1(eslint@10.16.0)
@@ -3094,7 +3097,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -3109,7 +3112,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.0

@@ -1,6 +1,6 @@
 {
   "name": "@laudro/site-base",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
@@ -16,8 +16,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@laudrohq/sdk": "^0.10.2",
-    "@laudrohq/site-kit": "^0.12.2",
+    "@laudrohq/sdk": "^0.10.3",
+    "@laudrohq/site-kit": "^0.12.3",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

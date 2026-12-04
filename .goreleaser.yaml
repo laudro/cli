@@ -1,0 +1,51 @@
+# GoReleaser config for the laudro CLI. .github/workflows/release.yml runs it on a tag vX.Y.Z.
+# The public API URL is not in the repo: it comes from LAUDRO_API_URL (the repository variable
+# LAUDRO_API_URL_PROD).
+version: 2
+project_name: laudro
+
+before:
+  hooks:
+    - sh -c 'case "${LAUDRO_API_URL:-}" in https://?*) ;; *) echo "LAUDRO_API_URL must be set to an https URL (repository variable LAUDRO_API_URL_PROD)" >&2; exit 1;; esac'
+
+builds:
+  - id: laudro
+    main: ./cmd/laudro
+    binary: laudro
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/laudro/cli/internal/version.Version={{ .Version }}
+      - -X github.com/laudro/cli/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/laudro/cli/internal/version.Date={{ .Date }}
+      - -X github.com/laudro/cli/internal/version.APIURL={{ .Env.LAUDRO_API_URL }}
+      - -X github.com/laudro/cli/internal/version.ReleasesURL={{ envOrDefault "LAUDRO_RELEASES_URL" "" }}
+      - -X github.com/laudro/cli/internal/version.InstallURL={{ envOrDefault "LAUDRO_INSTALL_URL" "" }}
+
+# Asset names carry no version, so install.sh can use releases/latest/download/<file>.
+archives:
+  - id: laudro
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "laudro_{{ .Os }}_{{ .Arch }}"
+    files: []
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  disable: true
+
+release:
+  github:
+    owner: laudro
+    name: cli
+  prerelease: auto
+  name_template: "laudro {{ .Version }}"

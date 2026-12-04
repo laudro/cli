@@ -1,0 +1,47 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommitTypeAll(chore)",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/Tallinn",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "prConcurrentLimit": 5,
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "The embedded files are generated from deps.json. Change deps.json, not them.",
+      "matchFileNames": [
+        "internal/**/files/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "One weekly PR for all minor and patch Go updates.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "go minor and patch updates"
+    },
+    {
+      "description": "GitHub Actions: one grouped PR.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github actions"
+    }
+  ],
+  "ignorePaths": [
+    "internal/scaffold/files/**",
+    "internal/packs/files/**"
+  ]
+}

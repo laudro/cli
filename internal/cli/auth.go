@@ -105,6 +105,7 @@ func (a *app) login(cmd *cobra.Command, _ []string) error {
 			}
 			continue
 		}
+		fmt.Fprintln(prompt, "Saving the token…")
 		if err := a.d.Store.Save(a.apiURL(cmd), tokenstore.Token{Token: issued.Token, TokenID: issued.TokenId.String(), ExpiresAt: issued.ExpiresAt}); err != nil {
 			return failed(fmt.Errorf("could not store the token: %w", err))
 		}

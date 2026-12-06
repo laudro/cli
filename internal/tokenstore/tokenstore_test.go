@@ -85,3 +85,31 @@ func TestDeleteMissingIsOK(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSaveFallsBackWhenKeychainHangs(t *testing.T) {
+	keyring.MockInitWithError(errors.New("no keychain for reads"))
+	dir := t.TempDir()
+	release := make(chan struct{})
+	defer close(release)
+	s := &store{dir: dir, timeout: 100 * time.Millisecond, set: func(_, _, _ string) error {
+		<-release
+		return nil
+	}}
+	start := time.Now()
+	if err := s.Save("http://a", tok); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("Save took %s", d)
+	}
+	got, err := s.readFile()
+	if err != nil || got["http://a"].Token != tok.Token {
+		t.Fatalf("file: %+v %v", got, err)
+	}
+	if runtime.GOOS != "windows" {
+		fi, _ := os.Stat(filepath.Join(dir, "credentials.json"))
+		if fi.Mode().Perm() != 0o600 {
+			t.Errorf("file perm = %o", fi.Mode().Perm())
+		}
+	}
+}

@@ -31,7 +31,14 @@ type Store interface {
 	Delete(apiURL string) error
 }
 
-type store struct{ dir string }
+// keychainTimeout is how long Save waits for the keychain before it uses the file.
+const keychainTimeout = 3 * time.Second
+
+type store struct {
+	dir     string
+	timeout time.Duration                        // zero means keychainTimeout
+	set     func(service, user, pw string) error // nil means keyring.Set
+}
 
 // New returns the keychain store with a file fallback in dir (0700). Use DefaultDir for the real one.
 func New(dir string) Store { return &store{dir: dir} }
@@ -69,7 +76,7 @@ func (s *store) Save(apiURL string, t Token) error {
 	if err != nil {
 		return err
 	}
-	if err := keyring.Set(Service, apiURL, string(raw)); err == nil {
+	if err := s.setKeychain(apiURL, string(raw)); err == nil {
 		return s.dropFileEntry(apiURL)
 	}
 	m, err := s.readFile()
@@ -81,6 +88,28 @@ func (s *store) Save(apiURL string, t Token) error {
 	}
 	m[apiURL] = t
 	return s.writeFile(m)
+}
+
+// setKeychain writes the keychain, but gives up after the timeout. A late success is harmless:
+// it holds the same token as the file.
+func (s *store) setKeychain(apiURL, raw string) error {
+	set, timeout := s.set, s.timeout
+	if set == nil {
+		set = keyring.Set
+	}
+	if timeout <= 0 {
+		timeout = keychainTimeout
+	}
+	done := make(chan error, 1)
+	go func() { done <- set(Service, apiURL, raw) }()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		return err
+	case <-timer.C:
+		return errors.New("keychain did not answer")
+	}
 }
 
 func (s *store) Delete(apiURL string) error {

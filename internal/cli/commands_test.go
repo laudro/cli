@@ -232,6 +232,28 @@ func TestLoginHappy(t *testing.T) {
 	}
 }
 
+func TestLoginSaysSavingBeforeSignedIn(t *testing.T) {
+	e := newEnv(t)
+	e.handler = func(w http.ResponseWriter, r *http.Request, _ int) {
+		if strings.HasSuffix(r.URL.Path, "/device") {
+			deviceStart(w)
+		} else {
+			issued(w)
+		}
+	}
+	code, out, errs := e.run("auth", "login")
+	if code != exitcode.OK {
+		t.Fatalf("code=%d err=%s", code, errs)
+	}
+	i, j := strings.Index(out, "Saving the token…"), strings.Index(out, "Signed in")
+	if i < 0 || j < 0 || i > j {
+		t.Fatalf("out = %q", out)
+	}
+	if strings.Contains(out+errs, secretToken) {
+		t.Fatal("token printed")
+	}
+}
+
 func TestLoginNoBrowser(t *testing.T) {
 	e := newEnv(t)
 	e.handler = func(w http.ResponseWriter, r *http.Request, _ int) {

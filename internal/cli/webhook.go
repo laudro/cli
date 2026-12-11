@@ -262,7 +262,7 @@ func (a *app) webhookSend(cmd *cobra.Command, _ []string) error {
 	if a.asJSON(cmd) {
 		out := map[string]any{"url": target, "status": resp.StatusCode, "tags": tags, "body": bodyOut}
 		if resp.StatusCode == http.StatusUnauthorized {
-			out["secret_source"] = secretSource
+			out["secretSource"] = secretSource
 		}
 		if err := a.printJSON(out); err != nil {
 			return err

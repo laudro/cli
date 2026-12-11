@@ -40,6 +40,12 @@ skill for coding agents. Then you, or your coding agent, build the site. The sit
 
 Run `laudro --help` to see every command.
 
+## JSON output
+
+Add `--json` to a command to get its result as JSON on stdout, for scripts.
+Every `--json` output uses camelCase keys, for example `defaultLang`.
+Errors go to stderr as `{"code": ..., "message": ...}`, and the exit code is not 0.
+
 ## Build from source
 
 You need Go (the version in `go.mod`).

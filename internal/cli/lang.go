@@ -313,7 +313,7 @@ func (a *app) langRemove(cmd *cobra.Command, args []string) error {
 		return a.apiError(res.StatusCode(), res.HTTPResponse.Header, res.Body)
 	}
 	if a.asJSON(cmd) {
-		return a.printJSON(res.JSON200)
+		return a.printJSON(toLangsOut(*res.JSON200))
 	}
 	fmt.Fprintf(a.stdout, "Removed %s from the languages of resto %s: %s\n", code, rest, strings.Join(res.JSON200.Languages, ", "))
 	fmt.Fprintf(a.stdout, "The translations stay in the database: add %s again and they are back.\n", code)
@@ -341,7 +341,7 @@ func (a *app) langDefault(cmd *cobra.Command, args []string) error {
 		return a.apiError(res.StatusCode(), res.HTTPResponse.Header, res.Body)
 	}
 	if a.asJSON(cmd) {
-		return a.printJSON(res.JSON200)
+		return a.printJSON(toLangsOut(*res.JSON200))
 	}
 	fmt.Fprintf(a.stdout, "The default language of resto %s is now %s.\n", rest, res.JSON200.DefaultLang)
 	fmt.Fprintln(a.stdout, "Existing text stays as it is: it is not translated again. Write new text in the new default language.")

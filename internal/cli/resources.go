@@ -196,7 +196,7 @@ func (a *app) restaurantsList(cmd *cobra.Command, _ []string) error {
 		rs = []api.ManageRestaurant{}
 	}
 	if a.asJSON(cmd) {
-		return a.printJSON(rs)
+		return a.printJSON(toRestosOut(rs))
 	}
 	if len(rs) == 0 {
 		fmt.Fprintln(a.stdout, "No restos yet in any of your orgs.\nNext: laudro resto create --org <id> --demo --name \"Demo\" (`laudro org list` shows the ids)")
@@ -254,7 +254,7 @@ func (a *app) restaurantsCreate(cmd *cobra.Command, _ []string) error {
 	}
 	r := res.JSON201.Restaurant
 	if a.asJSON(cmd) {
-		return a.printJSON(r)
+		return a.printJSON(toRestoOut(r))
 	}
 	fmt.Fprintf(a.stdout, "Created demo resto %q\nResto ID: %s\nOrg ID: %s\n", r.Name, r.Id, r.OrganisationId)
 	if r.DemoEndsAt != nil {

@@ -357,7 +357,7 @@ func TestWebhook401NamesSecretSource(t *testing.T) {
 		}
 		code, out, errs := whRun(t, dir, c.shell, "--url", srv.URL, "--json")
 		var o struct {
-			SecretSource string `json:"secret_source"`
+			SecretSource string `json:"secretSource"`
 		}
 		if err := json.Unmarshal([]byte(out), &o); err != nil || o.SecretSource != c.source || strings.Contains(out+errs, whSecret) {
 			t.Fatalf("%s: json=%q err=%v", c.name, out, err)
@@ -445,5 +445,26 @@ func TestWebhookUnknownTagWarns(t *testing.T) {
 	}
 	if strings.Contains(errs, "menus is not") || strings.Contains(errs, "pages:meist is not") || strings.Contains(out, "warning") {
 		t.Fatalf("false warning: %s / %s", errs, out)
+	}
+}
+
+// The body the site checks keeps the worker's wire format (site_id, not siteId): the camelCase
+// rule is for --json output only.
+func TestWebhookBodyKeepsSiteID(t *testing.T) {
+	const site = "0b0f5f4e-2f8e-4c53-9a35-0d6a5c1b7e11"
+	for _, args := range [][]string{nil, {"--json"}} {
+		srv, hits := whServer(t, 200, `{"ok":true}`)
+		dir := whDir(t, "LAUDRO_WEBHOOK_SECRET="+whSecret+"\nLAUDRO_SITE_ID="+site+"\n", "")
+		if code, out, errs := whRun(t, dir, nil, append([]string{"--url", srv.URL, "--tags", "rb:menus"}, args...)...); code != exitcode.OK {
+			t.Fatalf("%v: code=%d out=%q err=%q", args, code, out, errs)
+		}
+		if len(*hits) != 1 {
+			t.Fatalf("%v: hits = %d", args, len(*hits))
+		}
+		body := string((*hits)[0].body)
+		re := regexp.MustCompile(`^\{"id":"evt_[0-9a-f]{32}","event":"content\.updated","site_id":"` + site + `","tags":\["rb:menus"\],"at":"2023-11-14T22:13:20\.000Z"\}$`)
+		if !re.MatchString(body) {
+			t.Fatalf("%v: body = %s", args, body)
+		}
 	}
 }

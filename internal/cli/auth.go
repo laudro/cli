@@ -59,8 +59,12 @@ func (a *app) login(cmd *cobra.Command, _ []string) error {
 	if asJSON {
 		prompt = a.stderr
 	}
-	fmt.Fprintf(prompt, "Your one-time code: %s\n", dev.UserCode)
-	fmt.Fprintf(prompt, "Open %s and type the code there.\n", dev.VerificationUri)
+	st := a.out
+	if asJSON {
+		st = a.errs
+	}
+	fmt.Fprintf(prompt, "Your one-time code: %s\n", st.brand(dev.UserCode))
+	fmt.Fprintf(prompt, "Open %s and type the code there.\n", st.cmd(dev.VerificationUri))
 	if !noBrowser {
 		// Only the bare address: the code is never put in a URL.
 		if err := a.d.OpenBrowser(dev.VerificationUri); err != nil {
@@ -112,8 +116,12 @@ func (a *app) login(cmd *cobra.Command, _ []string) error {
 		if asJSON {
 			return a.printJSON(map[string]any{"signedIn": true, "tokenId": issued.TokenId.String(), "expiresAt": fmtTime(issued.ExpiresAt)})
 		}
-		_, err = fmt.Fprintf(a.stdout, "Signed in. The token expires %s.\n", fmtTime(issued.ExpiresAt))
-		return err
+		if a.showBanner() {
+			fmt.Fprint(a.stdout, a.banner())
+		}
+		fmt.Fprintf(a.stdout, "%s The token expires %s.\n", a.out.ok("Signed in."), fmtTime(issued.ExpiresAt))
+		a.next("laudro status", "")
+		return nil
 	}
 }
 

@@ -79,7 +79,7 @@ func (a *app) target(cmd *cobra.Command, format string, args ...any) {
 	if a.asJSON(cmd) {
 		return
 	}
-	fmt.Fprintf(a.stderr, format+"\n", args...)
+	fmt.Fprintln(a.stderr, a.errs.dim(fmt.Sprintf(format, args...)))
 }
 
 // listRestos returns the restos of the signed-in developer.
@@ -113,7 +113,7 @@ func (a *app) pickResto(cmd *cobra.Command) (uuid.UUID, error) {
 	}
 	fmt.Fprintln(a.stderr, "Which resto?")
 	for i, r := range rs {
-		fmt.Fprintf(a.stderr, "  %d) %s  %s  %s\n", i+1, safeCell(r.Name), r.Status, r.Id)
+		fmt.Fprintf(a.stderr, "  %s %s  %s  %s\n", a.errs.cmd(fmt.Sprintf("%d)", i+1)), a.errs.bold(safeCell(r.Name)), r.Status, a.errs.dim(r.Id.String()))
 	}
 	fmt.Fprintf(a.stderr, "Pick a resto [1-%d]: ", len(rs))
 	line, _ := bufio.NewReader(a.d.Stdin).ReadString('\n')
@@ -124,6 +124,6 @@ func (a *app) pickResto(cmd *cobra.Command) (uuid.UUID, error) {
 	}
 	r := rs[n-1]
 	a.target(cmd, "Resto %s (%s)", safeCell(r.Name), r.Id)
-	fmt.Fprintf(a.stderr, "Tip: laudro link --resto %s in your site folder, and you are not asked again.\n", r.Id)
+	fmt.Fprintf(a.stderr, "Tip: %s in your site folder, and you are not asked again.\n", a.errs.cmd("laudro link --resto "+r.Id.String()))
 	return r.Id, nil
 }

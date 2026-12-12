@@ -57,7 +57,7 @@ func TestStatusNotSignedInNotLinked(t *testing.T) {
 	if code != exitcode.OK {
 		t.Fatalf("code=%d", code)
 	}
-	for _, want := range []string{"no: run `laudro auth login`", "not linked", "Next: laudro auth login"} {
+	for _, want := range []string{"no: run laudro auth login", "not linked", "Next: laudro auth login"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("out lacks %q:\n%s", want, out)
 		}

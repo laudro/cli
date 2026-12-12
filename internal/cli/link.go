@@ -122,7 +122,7 @@ func (a *app) link(cmd *cobra.Command, _ []string) error {
 	if old := cur["LAUDRO_SITE_ID"]; old != "" && old != site.Site.Id.String() {
 		fmt.Fprintf(a.stdout, "The old site %s still exists. Its secret no longer is in .env.local.\n", old)
 	}
-	fmt.Fprintln(a.stdout, "Next: laudro doctor")
+	a.next("laudro doctor", "")
 	return nil
 }
 

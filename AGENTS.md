@@ -24,6 +24,8 @@ The `laudro` CLI, in Go. It talks to the Laudro manage API and writes new restau
 - Write the test first. Tests use the fake API in `internal/cli`, never the real one.
 - `gofmt` and `go vet` must be clean.
 - Every error says how to fix it: name the command or flag to run.
+- Color only through `a.out` and `a.errs` (`internal/cli/style.go`). Pad text before you color
+  it. Never color `--json` output, and never put color in a message that `--json` also prints.
 - A command that needs a resto gets it with `a.resto` (`internal/cli/target.go`), never from its own
   flag code. A command never asks a question with `--json` or without a terminal on stdin.
 - A command that deletes or replaces data asks first, or needs `--yes` (`resto delete`,

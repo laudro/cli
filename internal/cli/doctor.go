@@ -88,7 +88,7 @@ func (a *app) doctor(cmd *cobra.Command, _ []string) error {
 		for _, c := range checks {
 			// Extra lines of a detail line up under the first one.
 			detail := strings.ReplaceAll(c.Detail, "\n", "\n"+strings.Repeat(" ", 20))
-			fmt.Fprintf(a.stdout, "%-4s  %-12s  %s\n", c.Status, c.Check, detail)
+			fmt.Fprintf(a.stdout, "%s  %-12s  %s\n", a.statusWord(c.Status), c.Check, detail)
 		}
 	}
 	if failed {
@@ -96,6 +96,20 @@ func (a *app) doctor(cmd *cobra.Command, _ []string) error {
 		return &reportedError{}
 	}
 	return nil
+}
+
+// statusWord is a check status, padded to 4 and colored: ok green, warn yellow, fail red.
+func (a *app) statusWord(st string) string {
+	w := fmt.Sprintf("%-4s", st)
+	switch st {
+	case statusOK:
+		return a.out.ok(w)
+	case statusWarn:
+		return a.out.warn(w)
+	case statusFail:
+		return a.out.fail(w)
+	}
+	return w
 }
 
 // isSiteFolder reports whether dir holds any of the files a site has.

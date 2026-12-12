@@ -19,6 +19,10 @@ release shows the same section as this file.
 - `laudro issue` opens a GitHub issue with your CLI version and system filled in.
 - A typo in a command or a flag gets a suggestion, for example `Did you mean "list"?`.
 - A usage error in text output ends with the `--help` command to run.
+- Colors in the brand palette at a terminal: commands in teal, ok/warn/fail in green, yellow and
+  red (`doctor`, `status`), errors in red. `laudro --help` and a successful `laudro auth login` show
+  the laudro wordmark. There are no colors and no wordmark with `--json` or in a pipe.
+  `--no-color` or `NO_COLOR=1` turns colors off; `FORCE_COLOR=1` turns them on in a pipe.
 
 ### Changed
 

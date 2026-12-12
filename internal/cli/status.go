@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 )
@@ -70,47 +69,49 @@ func (a *app) overview(cmd *cobra.Command, _ []string) error {
 		return a.printJSON(s)
 	}
 
-	w := tabwriter.NewWriter(a.stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintf(w, "CLI\tlaudro %s (%s/%s)\n", s.Version, s.OS, s.Arch)
-	fmt.Fprintf(w, "API\t%s\n", s.APIURL)
+	o := a.out
+	row := func(label, value string) {
+		// Pad before coloring: escape codes have no width on screen.
+		fmt.Fprintf(a.stdout, "%s  %s\n", o.dim(fmt.Sprintf("%-9s", label)), value)
+	}
+	row("CLI", o.brand("laudro")+" "+s.Version+o.dim(" ("+s.OS+"/"+s.Arch+")"))
+	row("API", s.APIURL)
 	switch s.Auth {
 	case "signedIn":
-		fmt.Fprintf(w, "Signed in\tdeveloper %s (%s)\n", s.UserID, s.TokenSource)
+		row("Signed in", o.ok("yes")+", developer "+s.UserID+o.dim(" ("+s.TokenSource+")"))
 	case "notSignedIn":
-		fmt.Fprintln(w, "Signed in\tno: run `laudro auth login` (or set LAUDRO_TOKEN)")
+		row("Signed in", o.warn("no")+": run "+o.cmd("laudro auth login")+" (or set LAUDRO_TOKEN)")
 	case "tokenRefused":
-		fmt.Fprintf(w, "Signed in\tno: the API refused the %s. Run `laudro auth login`\n", s.TokenSource)
+		row("Signed in", o.fail("no")+": the API refused the "+s.TokenSource+". Run "+o.cmd("laudro auth login"))
 	default:
-		fmt.Fprintln(w, "Signed in\tunknown: the API was not reached")
+		row("Signed in", o.warn("unknown")+": the API was not reached")
 	}
-	fmt.Fprintf(w, "Folder\t%s\n", s.Dir)
+	row("Folder", s.Dir)
 	if !s.SiteFolder {
-		fmt.Fprintln(w, "\tnot a site folder (no .env.local, .env or package.json)")
+		row("", o.warn("not a site folder")+o.dim(" (no .env.local, .env or package.json)"))
 	} else {
-		fmt.Fprintf(w, "Resto\t%s\n", orNotLinked(s.RestoID, s.RestoSource))
-		fmt.Fprintf(w, "Site\t%s\n", orNotLinked(s.SiteID, env.source("LAUDRO_SITE_ID")))
-		secret := "missing"
+		row("Resto", a.linked(s.RestoID, s.RestoSource))
+		row("Site", a.linked(s.SiteID, env.source("LAUDRO_SITE_ID")))
+		secret := o.fail("missing")
 		if s.SiteSecretSet {
-			secret = "set (" + env.source("LAUDRO_SITE_SECRET") + ")"
+			secret = o.ok("set") + o.dim(" ("+env.source("LAUDRO_SITE_SECRET")+")")
 		}
-		fmt.Fprintf(w, "Secret\t%s\n", secret)
+		row("Secret", secret)
 	}
-	if err := w.Flush(); err != nil {
-		return err
-	}
-	fmt.Fprintf(a.stdout, "Next: %s\n", s.Next)
+	fmt.Fprintln(a.stdout)
+	a.next(s.Next, "")
 	return nil
 }
 
-// orNotLinked is "<value> (<source>)", or "not linked" when value is "".
-func orNotLinked(v, src string) string {
+// linked is "<value> (<source>)", or a warning that the folder is not linked.
+func (a *app) linked(v, src string) string {
 	if v == "" {
-		return "not linked: run `laudro link`"
+		return a.out.warn("not linked") + ": run " + a.out.cmd("laudro link")
 	}
 	if src == "shell" {
 		src = "shell environment"
 	}
-	return v + " (" + src + ")"
+	return v + a.out.dim(" ("+src+")")
 }
 
 // whoAmI asks the API who the token belongs to. It returns the auth state, where the token came

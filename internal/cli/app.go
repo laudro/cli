@@ -46,6 +46,8 @@ type Deps struct {
 	// Stdin answers prompts (resto delete); StdinIsTerminal says whether a person is there to answer.
 	Stdin           io.Reader
 	StdinIsTerminal func() bool
+	// StdoutIsTerminal says whether a person reads stdout (the banner shows). nil checks the writer.
+	StdoutIsTerminal func() bool
 	// Executable, GOOS and GOARCH tell `update` which file to replace and which build to fetch.
 	Executable func() (string, error)
 	GOOS       string
@@ -204,6 +206,9 @@ type app struct {
 	stderr io.Writer
 	// apiBase is the api url of the last client built (error texts name it).
 	apiBase string
+	// out and errs color stdout and stderr; jsonOut is --json.
+	out, errs style
+	jsonOut   bool
 }
 
 func (a *app) asJSON(cmd *cobra.Command) bool {
@@ -246,6 +251,15 @@ func newRoot(a *app) *cobra.Command {
 	root.SetErr(a.stderr)
 	root.PersistentFlags().Bool("json", false, "print machine-readable JSON")
 	root.PersistentFlags().String("api-url", "", "API base url (default $LAUDRO_CLI_API_URL, else the built-in default)")
+	root.PersistentFlags().Bool("no-color", false, "print no colors (the same as NO_COLOR=1)")
+	// The root help starts with the wordmark when a person reads it.
+	help := root.HelpFunc()
+	root.SetHelpFunc(func(c *cobra.Command, args []string) {
+		if c == root && a.showBanner() {
+			fmt.Fprint(a.stdout, a.banner())
+		}
+		help(c, args)
+	})
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return &usageError{flagSuggestion(cmd, err)}
 	})
@@ -272,12 +286,22 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 // ExecuteWith is Execute with injected dependencies.
 func ExecuteWith(d Deps, args []string, stdout, stderr io.Writer) int {
 	a := &app{d: d.withDefaults(), stdout: stdout, stderr: stderr}
-	asJSON := false
+	asJSON, noColor := false, false
 	for _, x := range args {
-		if x == "--json" || x == "--json=true" {
+		switch x {
+		case "--json", "--json=true":
 			asJSON = true
+		case "--no-color", "--no-color=true":
+			noColor = true
 		}
 	}
+	outTTY := writerIsTerminal(stdout)
+	if a.d.StdoutIsTerminal != nil {
+		outTTY = a.d.StdoutIsTerminal()
+	}
+	a.jsonOut = asJSON
+	a.out = newStyle(outTTY, a.d.Getenv, a.d.GOOS, noColor, asJSON)
+	a.errs = newStyle(writerIsTerminal(stderr), a.d.Getenv, a.d.GOOS, noColor, asJSON)
 	var checker *update.Checker
 	if !asJSON && !isUpdateCmd(args) && a.d.Getenv("CI") == "" && a.d.Getenv("LAUDRO_NO_UPDATE_CHECK") == "" && a.d.IsTerminal() {
 		checker = update.Start(update.Config{ReleasesURL: a.d.ReleasesURL, Current: a.d.CurrentVersion, Dir: a.d.ConfigDir, HTTP: a.d.HTTP, Now: a.d.Now})
@@ -285,8 +309,8 @@ func ExecuteWith(d Deps, args []string, stdout, stderr io.Writer) int {
 	exit := a.execute(args, asJSON)
 	if checker != nil {
 		if latest := checker.Latest(updateWait); latest != "" {
-			fmt.Fprintf(stderr, "A new laudro CLI is out: %s (you have %s).\n", latest, a.d.CurrentVersion)
-			fmt.Fprint(stderr, "Update: laudro update\n")
+			fmt.Fprintf(stderr, "A new laudro CLI is out: %s (you have %s).\n", a.errs.brand(latest), a.d.CurrentVersion)
+			fmt.Fprintf(stderr, "Update: %s\n", a.errs.cmd("laudro update"))
 		}
 	}
 	return exit
@@ -331,9 +355,9 @@ func (a *app) execute(args []string, asJSON bool) int {
 		_ = json.NewEncoder(stderr).Encode(map[string]string{"code": code, "message": msg})
 		return exit
 	}
-	fmt.Fprintln(stderr, "laudro: "+msg)
+	fmt.Fprintln(stderr, a.errs.fail("laudro:")+" "+msg)
 	if exit == exitcode.Usage && cmd != nil && !strings.Contains(msg, "--help") {
-		fmt.Fprintf(stderr, "See `%s --help`.\n", cmd.CommandPath())
+		fmt.Fprintln(stderr, a.errs.dim("See `")+a.errs.cmd(cmd.CommandPath()+" --help")+a.errs.dim("`."))
 	}
 	return exit
 }

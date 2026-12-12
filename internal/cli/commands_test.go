@@ -83,6 +83,7 @@ type testEnv struct {
 	environ  []string
 	stdin    string // answer to the delete prompt
 	tty      bool   // stdin is a terminal
+	outTTY   bool   // stdout is a terminal (the banner shows)
 }
 
 func newEnv(t *testing.T) *testEnv {
@@ -131,9 +132,10 @@ func (e *testEnv) run(args ...string) (int, string, string) {
 			e.installs = append(e.installs, dir+" "+name+" "+strings.Join(args, " "))
 			return e.runErr
 		},
-		Environ:         func() []string { return e.environ },
-		Stdin:           strings.NewReader(e.stdin),
-		StdinIsTerminal: func() bool { return e.tty },
+		Environ:          func() []string { return e.environ },
+		Stdin:            strings.NewReader(e.stdin),
+		StdinIsTerminal:  func() bool { return e.tty },
+		StdoutIsTerminal: func() bool { return e.outTTY },
 	}
 	var out, errb bytes.Buffer
 	code := ExecuteWith(d, args, &out, &errb)

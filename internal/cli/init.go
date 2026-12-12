@@ -133,7 +133,7 @@ func (a *app) init(cmd *cobra.Command, args []string) error {
 	if !installed {
 		steps = "pnpm install && " + steps
 	}
-	fmt.Fprintf(a.stdout, "Next: cd %s && %s\n", dir, steps)
+	a.next("cd "+dir+" && "+steps, "")
 	return nil
 }
 

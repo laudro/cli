@@ -70,7 +70,8 @@ func (a *app) orgCreate(cmd *cobra.Command, _ []string) error {
 	if a.asJSON(cmd) {
 		return a.printJSON(o)
 	}
-	fmt.Fprintf(a.stdout, "Org %s made. ID %s.\nNext: laudro resto create --demo --name \"Demo\" --org %s\n", o.Name, o.Id, o.Id)
+	fmt.Fprintf(a.stdout, "Org %s made. ID %s.\n", o.Name, o.Id)
+	a.next(`laudro resto create --demo --name "Demo" --org `+o.Id.String(), "")
 	return nil
 }
 
@@ -191,7 +192,8 @@ func (a *app) restaurantsList(cmd *cobra.Command, _ []string) error {
 		return a.printJSON(toRestosOut(rs))
 	}
 	if len(rs) == 0 {
-		fmt.Fprintln(a.stdout, "No restos yet in any of your orgs.\nNext: laudro resto create --org <id> --demo --name \"Demo\" (`laudro org list` shows the ids)")
+		fmt.Fprintln(a.stdout, "No restos yet in any of your orgs.")
+		a.next(`laudro resto create --org <id> --demo --name "Demo"`, " (`laudro org list` shows the ids)")
 		return nil
 	}
 	w := tabwriter.NewWriter(a.stdout, 0, 4, 2, ' ', 0)
@@ -253,7 +255,7 @@ func (a *app) restaurantsCreate(cmd *cobra.Command, _ []string) error {
 	if r.DemoEndsAt != nil {
 		fmt.Fprintf(a.stdout, "Demo ends: %s\n", fmtTime(*r.DemoEndsAt))
 	}
-	fmt.Fprintf(a.stdout, "Next: laudro init my-site --resto %s\n", r.Id)
+	a.next("laudro init my-site --resto "+r.Id.String(), "")
 	return nil
 }
 
@@ -383,7 +385,7 @@ func (a *app) sitesCreate(cmd *cobra.Command, _ []string) error {
 		})
 	}
 	fmt.Fprintf(a.stdout, "Created site %s\n", out.Site.Id)
-	fmt.Fprintf(a.stdout, "Secret (shown once, store it now): %s\n", *out.Secret)
+	fmt.Fprintf(a.stdout, "%s %s\n", a.out.warn("Secret (shown once, store it now):"), *out.Secret)
 	return nil
 }
 

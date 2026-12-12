@@ -73,6 +73,11 @@ Every method but GET changes data. It asks first, or needs `--yes` without a ter
 `laudro issue` opens a GitHub issue with your CLI version and system filled in. The issue is
 public: do not paste a secret into it.
 
+## Colors
+
+At a terminal the CLI uses colors. `--no-color` or `NO_COLOR=1` turns them off. `FORCE_COLOR=1`
+turns them on when the output goes to a pipe. With `--json` there are never colors.
+
 ## JSON output
 
 Add `--json` to a command to get its result as JSON on stdout, for scripts.

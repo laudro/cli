@@ -254,20 +254,32 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
-          "default_lang": {
+          "defaultLang": {
             "type": "string",
             "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
             "description": "The source language of the restaurant's content."
           },
+          "default_lang": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "deprecated": true,
+            "description": "Deprecated: use defaultLang."
+          },
           "languages": {
             "type": "array",
             "items": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
-            "description": "Every language the restaurant serves. Holds default_lang."
+            "description": "Every language the restaurant serves. Holds defaultLang."
+          },
+          "languageSettings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/LanguageSetting" },
+            "description": "For each code in languages: web says whether the restaurant's site serves it, console whether the staff console offers it."
           },
           "language_settings": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/LanguageSetting" },
-            "description": "For each code in languages: web says whether the restaurant's site serves it, console whether the staff console offers it."
+            "deprecated": true,
+            "description": "Deprecated: use languageSettings."
           }
         },
         "required": [
@@ -277,8 +289,10 @@
           "status",
           "demoEndsAt",
           "sitesCount",
+          "defaultLang",
           "default_lang",
           "languages",
+          "languageSettings",
           "language_settings"
         ],
         "additionalProperties": false
@@ -326,16 +340,53 @@
         "required": ["restaurantId", "reset"],
         "additionalProperties": false
       },
+      "ToggleDemoSoldOutResponse": {
+        "type": "object",
+        "properties": {
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "item": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": { "type": "string", "description": "The dish name in the default language." }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false,
+            "description": "The dish that was flipped: the first dish of the main menu."
+          },
+          "soldOut": { "type": "boolean", "description": "True when the dish is now sold out." },
+          "soldOutUntil": {
+            "description": "The last day the dish is sold out (YYYY-MM-DD, restaurant time zone), or null when it is on sale.",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["restaurantId", "item", "soldOut", "soldOutUntil"],
+        "additionalProperties": false
+      },
       "LanguagesResponse": {
         "type": "object",
         "properties": {
-          "default_lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+          "defaultLang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+          "default_lang": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "deprecated": true,
+            "description": "Deprecated: use defaultLang."
+          },
           "languages": {
             "type": "array",
             "items": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" }
           }
         },
-        "required": ["default_lang", "languages"],
+        "required": ["defaultLang", "default_lang", "languages"],
         "additionalProperties": false
       },
       "ManageSite": {
@@ -468,8 +519,14 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "default_lang": {
+          "defaultLang": {
             "description": "The language of the content you write. Without it: en. languages starts as just this code.",
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+          },
+          "default_lang": {
+            "deprecated": true,
+            "description": "Deprecated: use defaultLang. Giving both with different values is refused.",
             "type": "string",
             "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
           }
@@ -745,7 +802,7 @@
     "/restaurants": {
       "get": {
         "operationId": "listRestaurants",
-        "summary": "Restaurants the developer can see, in every organisation. `language_settings` says per language whether the site (`web`) and the console (`console`) use it.",
+        "summary": "Restaurants the developer can see, in every organisation. `languageSettings` (alias `language_settings`, deprecated) says per language whether the site (`web`) and the console (`console`) use it.",
         "parameters": [],
         "responses": {
           "200": {
@@ -966,6 +1023,72 @@
         "x-required-scope": "restaurants:write"
       }
     },
+    "/restaurants/{id}/demo/toggle-sold-out": {
+      "post": {
+        "operationId": "toggleDemoSoldOut",
+        "summary": "Flip the sold-out state of one dish of a demo restaurant: the first dish of the main menu. Sold out lasts until the end of today in the restaurant's time zone; a second call puts it back on sale. The change reaches each site with a webhook (tag `rb:menus`). No request body. 30 per hour and 200 per day per developer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ToggleDemoSoldOutResponse" }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` when this response replays an earlier request with the same key.",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong, expired or revoked CLI token",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "403": {
+            "description": "Type ends with `insufficient_scope`, `developer_inactive` or `forbidden`",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "404": {
+            "description": "Unknown restaurant, or a demo with no dish",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "The restaurant is not a demo (type ends with `not_demo`)",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Rate limited. See Retry-After.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        },
+        "x-required-scope": "restaurants:write"
+      }
+    },
     "/restaurants/{id}/requests": {
       "get": {
         "operationId": "listRequests",
@@ -1043,7 +1166,7 @@
     "/restaurants/{id}/languages": {
       "post": {
         "operationId": "addLanguage",
-        "summary": "Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.",
+        "summary": "Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.",
         "parameters": [
           {
             "name": "id",
@@ -1064,7 +1187,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "default_lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+                    "defaultLang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+                    "default_lang": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+                      "deprecated": true,
+                      "description": "Deprecated: use defaultLang."
+                    },
                     "languages": {
                       "type": "array",
                       "items": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" }
@@ -1072,15 +1201,21 @@
                     "pack": {
                       "type": "string",
                       "enum": ["builtin", "approved", "none"],
-                      "description": "Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draft_url."
+                      "description": "Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draftUrl."
+                    },
+                    "draftUrl": {
+                      "description": "Only when pack is none: the developer site page where the language words are drafted and approved.",
+                      "type": "string",
+                      "format": "uri"
                     },
                     "draft_url": {
-                      "description": "Only when pack is none: the developer site page where the language words are drafted and approved.",
+                      "deprecated": true,
+                      "description": "Deprecated: use draftUrl. Same value.",
                       "type": "string",
                       "format": "uri"
                     }
                   },
-                  "required": ["default_lang", "languages", "pack"],
+                  "required": ["defaultLang", "default_lang", "languages", "pack"],
                   "additionalProperties": false
                 }
               }

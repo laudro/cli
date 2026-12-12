@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -69,6 +70,8 @@ func bothKeysAPI(e *testEnv) {
 			writeJSON(w, 200, map[string]any{"siteId": siteID, "restaurantId": rid, "bookingManagePath": "/{lang}/booking/{token}"})
 		case strings.HasSuffix(p, "/demo/reset"):
 			writeJSON(w, 200, map[string]any{"restaurantId": rid, "reset": true})
+		case strings.HasSuffix(p, "/demo/toggle-sold-out"):
+			writeJSON(w, 200, map[string]any{"restaurantId": rid, "item": map[string]any{"id": oid, "name": "Mushroom soup"}, "soldOut": true, "soldOutUntil": "2026-11-19"})
 		case strings.HasSuffix(p, "/requests"):
 			writeJSON(w, 200, map[string]any{"requests": []any{
 				map[string]any{"id": oid, "kind": "booking", "createdAt": "2026-11-20T10:00:00Z", "status": "new", "spam": false, "guestName": "Bea", "date": "2026-11-25", "time": "18:30", "partySize": 4},
@@ -140,6 +143,11 @@ func jsonCases() map[string]jsonCase {
 		"org list":    {run: envRun("org", "list", "--json")},
 		"org create":  {run: envRun("org", "create", "--name", "Client Ltd", "--json")},
 		"demo reset":  {run: envRun("demo", "reset", "--resto", rid, "--yes", "--json")},
+		"demo flip": {run: func(t *testing.T) (int, string, string) {
+			srv, _ := whServer(t, 200, `{"revalidated":["rb:menus"]}`)
+			dir := whDir(t, "LAUDRO_WEBHOOK_SECRET="+whSecret+"\n", "")
+			return signedInEnv(t).run("demo", "flip", "--resto", rid, "--dir", dir, "--url", srv.URL, "--json")
+		}},
 		"requests list": {
 			run: envRun("requests", "list", "--resto", rid, "--json"),
 		},
@@ -403,6 +411,125 @@ func TestJSONRenamedKeysKeepTheirValues(t *testing.T) {
 		}
 		if _, has := m["secret_source"]; has {
 			t.Fatalf("old key printed: %s", out)
+		}
+	})
+}
+
+// snakeAliases are the deprecated snake_case keys the manage API still sends next to their
+// camelCase twins.
+var snakeAliases = []string{"default_lang", "language_settings", "draft_url"}
+
+// rewriteSnakeAliases runs the handler of e, then calls edit on every JSON object of its answer.
+func rewriteSnakeAliases(e *testEnv, edit func(obj map[string]any)) {
+	inner := e.handler
+	e.handler = func(w http.ResponseWriter, r *http.Request, n int) {
+		rec := httptest.NewRecorder()
+		inner(rec, r, n)
+		var v any
+		if json.Unmarshal(rec.Body.Bytes(), &v) != nil {
+			w.WriteHeader(rec.Code)
+			_, _ = w.Write(rec.Body.Bytes())
+			return
+		}
+		var walk func(v any)
+		walk = func(v any) {
+			switch x := v.(type) {
+			case map[string]any:
+				edit(x)
+				for _, sub := range x {
+					walk(sub)
+				}
+			case []any:
+				for _, sub := range x {
+					walk(sub)
+				}
+			}
+		}
+		walk(v)
+		writeJSON(w, rec.Code, v)
+	}
+}
+
+// AC9: the CLI reads the camelCase keys first, so it keeps working when the API drops the snake
+// aliases, and a camelCase value wins over a different snake one.
+func TestJSONReadsCamelKeysFirst(t *testing.T) {
+	camelOnly := func(obj map[string]any) {
+		for _, k := range snakeAliases {
+			delete(obj, k)
+		}
+	}
+	snakeDiffers := func(obj map[string]any) {
+		if _, ok := obj["default_lang"]; ok {
+			obj["default_lang"] = "fi"
+		}
+		if _, ok := obj["language_settings"]; ok {
+			obj["language_settings"] = []any{map[string]any{"lang": "fi", "web": false, "console": false}}
+		}
+		if _, ok := obj["draft_url"]; ok {
+			obj["draft_url"] = "https://wrong.example.com/"
+		}
+	}
+	runWith := func(t *testing.T, edit func(map[string]any), args ...string) (int, string, string) {
+		e := signedInEnv(t)
+		if edit != nil {
+			rewriteSnakeAliases(e, edit)
+		}
+		return e.run(args...)
+	}
+	// lang add prints the path of the file it wrote, which is in a new folder each run.
+	dropFile := func(t *testing.T, out string) string {
+		m := jsonObj(t, out)
+		delete(m, "file")
+		b, _ := json.Marshal(m)
+		return string(b)
+	}
+	for _, c := range []struct {
+		name string
+		args []string
+	}{
+		{"resto list", []string{"resto", "list", "--json"}},
+		{"resto list text", []string{"resto", "list"}},
+		{"lang list", []string{"lang", "list", "--resto", rid, "--json"}},
+		{"lang list text", []string{"lang", "list", "--resto", rid}},
+		{"lang default", []string{"lang", "default", "et", "--resto", rid, "--json"}},
+		{"lang default text", []string{"lang", "default", "et", "--resto", rid}},
+		{"lang remove", []string{"lang", "remove", "et", "--resto", rid, "--json"}},
+		{"lang add", []string{"lang", "add", "ja", "--resto", rid, "--json"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, want, errs := runWith(t, nil, c.args...)
+			if code != exitcode.OK {
+				t.Fatalf("both keys: code=%d err=%q", code, errs)
+			}
+			if c.name == "lang add" {
+				want = dropFile(t, want)
+				if m := jsonObj(t, want); m["defaultLang"] != "en" || !strings.HasSuffix(m["draftUrl"].(string), "/languages?add=ja") {
+					t.Fatalf("both keys: lang add = %s", want)
+				}
+			}
+			for name, edit := range map[string]func(map[string]any){"camel only": camelOnly, "snake differs": snakeDiffers} {
+				code, got, errs := runWith(t, edit, c.args...)
+				if code != exitcode.OK {
+					t.Fatalf("%s: code=%d err=%q", name, code, errs)
+				}
+				if c.name == "lang add" {
+					got = dropFile(t, got)
+				}
+				if got != want {
+					t.Errorf("%s: out = %q, want %q", name, got, want)
+				}
+			}
+		})
+	}
+
+	t.Run("resto create --lang sends both keys", func(t *testing.T) {
+		e := signedInEnv(t)
+		if code, _, errs := e.run("resto", "create", "--demo", "--name", "Kohvik", "--lang", "et"); code != exitcode.OK {
+			t.Fatalf("code=%d err=%q", code, errs)
+		}
+		m := jsonObj(t, e.reqs[len(e.reqs)-1].Body)
+		if m["defaultLang"] != "et" || m["default_lang"] != "et" {
+			t.Fatalf("body = %s", e.reqs[len(e.reqs)-1].Body)
 		}
 	})
 }

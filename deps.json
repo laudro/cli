@@ -12,7 +12,7 @@
     "integrity": "sha512-i2NqHacyoddd/Pg224jyE7Zv4JNE3tuChXTulfXr81dj9PCs98kJ8kJUWrfSzhOObiNhPa7V7yUIOlxoZSKVzw==",
     "dir": "dist/messages"
   },
-  "manageOpenAPI": { "npm": "@laudrohq/contracts", "version": "0.1.0", "integrity": "sha512-JoqcSz+marbrovPZ2FeO9aGYDcFrUkPBbGY9sK9uNXqQTZuer5A5IVZNcPJvL5j4QLIc12yUVRmfZ90mHiBZBg==" },
+  "manageOpenAPI": { "npm": "@laudrohq/contracts", "version": "0.3.0", "integrity": "sha512-YYB3bZEVxVXgW+eBsF9eODdaJWCHUO70cj7B8ZFaufVvn9IU79/tYlOnFcThXkHJVtYyIhUIVLrrsPybat8vOg==" },
   "versions": {
     "sdk": { "version": "0.10.3" },
     "siteKit": { "version": "0.12.3" }

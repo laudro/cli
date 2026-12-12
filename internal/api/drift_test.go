@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,4 +68,34 @@ func TestSpecIsUpToDate(t *testing.T) {
 	if !bytes.Equal(got, want) {
 		t.Fatal("internal/api/manage-openapi.json is stale: run `go generate ./internal/api` and commit the result")
 	}
+}
+
+// TestPinnedContractsHaveDemoToggle checks that deps.json pins the @laudrohq/contracts release with
+// the demo toggle-sold-out call that `laudro demo flip` uses, and that the committed spec and the
+// client have it.
+func TestPinnedContractsHaveDemoToggle(t *testing.T) {
+	d, err := deps.Load("../../deps.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.ManageOpenAPI.NPM != "@laudrohq/contracts" || d.ManageOpenAPI.Version != "0.3.0" {
+		t.Fatalf("manageOpenAPI pins %s %s, want @laudrohq/contracts 0.3.0", d.ManageOpenAPI.NPM, d.ManageOpenAPI.Version)
+	}
+	b, err := os.ReadFile("manage-openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]struct {
+			OperationID string `json:"operationId"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(b, &spec); err != nil {
+		t.Fatal(err)
+	}
+	if got := spec.Paths["/restaurants/{id}/demo/toggle-sold-out"]["post"].OperationID; got != "toggleDemoSoldOut" {
+		t.Fatalf("POST /restaurants/{id}/demo/toggle-sold-out has operationId %q, want toggleDemoSoldOut", got)
+	}
+	var c ClientWithResponsesInterface = &ClientWithResponses{}
+	_ = c.ToggleDemoSoldOutWithResponse
 }

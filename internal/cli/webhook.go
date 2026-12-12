@@ -2,11 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -134,21 +136,27 @@ type webhookBody struct {
 	At     string   `json:"at"`
 }
 
-func (a *app) webhookSend(cmd *cobra.Command, _ []string) error {
-	dirFlag, _ := cmd.Flags().GetString("dir")
-	urlFlag, _ := cmd.Flags().GetString("url")
-	tagsFlag, _ := cmd.Flags().GetString("tags")
+// webhookSite is where a signed webhook goes: the site folder's env, its secret and the url.
+type webhookSite struct {
+	env    siteEnv
+	secret string
+	target string
+}
+
+// webhookSiteFor reads the site env in dirFlag, checks LAUDRO_WEBHOOK_SECRET and resolves the
+// webhook url (urlFlag, else $SITE_URL when local, else the default). It calls no server.
+func (a *app) webhookSiteFor(dirFlag, urlFlag string) (*webhookSite, error) {
 	dir, err := filepath.Abs(dirFlag)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	env := loadSiteEnv(dir, a.d.Getenv)
 	secret := env.get("LAUDRO_WEBHOOK_SECRET")
 	if secret == "" {
 		if !isSiteFolder(dir) {
-			return &cliError{exit: exitcode.Usage, code: "not_a_site", msg: "LAUDRO_WEBHOOK_SECRET is not set, and " + dir + " is not a site folder (no .env.local, .env or package.json). cd into the site folder, or pass --dir <path>."}
+			return nil, &cliError{exit: exitcode.Usage, code: "not_a_site", msg: "LAUDRO_WEBHOOK_SECRET is not set, and " + dir + " is not a site folder (no .env.local, .env or package.json). cd into the site folder, or pass --dir <path>."}
 		}
-		return usagef("LAUDRO_WEBHOOK_SECRET is not set (read .env.local, then .env in %s; the shell environment also works). Locally any value works (for example LAUDRO_WEBHOOK_SECRET=local-test). In production, use the site's signing secret: in the developer site, open the restaurant, then Sites, then Create secret (Replace secret if one is set).", dir)
+		return nil, usagef("LAUDRO_WEBHOOK_SECRET is not set (read .env.local, then .env in %s; the shell environment also works). Locally any value works (for example LAUDRO_WEBHOOK_SECRET=local-test). In production, use the site's signing secret: in the developer site, open the restaurant, then Sites, then Create secret (Replace secret if one is set).", dir)
 	}
 	target := strings.TrimSpace(urlFlag)
 	if target == "" {
@@ -161,7 +169,7 @@ func (a *app) webhookSend(cmd *cobra.Command, _ []string) error {
 	}
 	u, perr := url.Parse(target)
 	if perr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return usagef("the webhook url must be an http or https url")
+		return nil, usagef("the webhook url must be an http or https url")
 	}
 	if u.Path == "" || u.Path == "/" {
 		u.Path = webhookPath
@@ -170,6 +178,72 @@ func (a *app) webhookSend(cmd *cobra.Command, _ []string) error {
 	if !isLoopbackHost(u.Hostname()) {
 		fmt.Fprintf(a.stderr, "sending to a non-local site: %s\n", u.Hostname())
 	}
+	return &webhookSite{env: env, secret: secret, target: target}, nil
+}
+
+// webhookUnreachable is a postWebhook failure to reach the site; reason has the secret redacted.
+type webhookUnreachable struct{ reason string }
+
+func (e *webhookUnreachable) Error() string { return e.reason }
+
+// postWebhook sends one signed content.updated event with tags to the site, as the worker does
+// (redirects are not followed). When the site cannot be reached the error is a *webhookUnreachable.
+func (a *app) postWebhook(ctx context.Context, site *webhookSite, tags []string) (*http.Response, error) {
+	now := time.Now()
+	if a.d.Now != nil {
+		now = a.d.Now()
+	}
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return nil, err
+	}
+	siteID := site.env.get("LAUDRO_SITE_ID")
+	if siteID == "" {
+		siteID = "00000000-0000-4000-8000-000000000000" // a valid uuid; the site only checks it when its own site id is set
+	}
+	body, err := json.Marshal(webhookBody{
+		ID:     "evt_" + hex.EncodeToString(raw[:]),
+		Event:  "content.updated",
+		SiteID: siteID,
+		Tags:   tags,
+		At:     now.UTC().Format("2006-01-02T15:04:05.000Z"),
+	})
+	if err != nil {
+		return nil, err
+	}
+	sig := signWebhook(site.secret, string(body), now.Unix())
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, site.target, bytes.NewReader(body))
+	if err != nil {
+		return nil, usagef("the webhook url is not valid")
+	}
+	req.Header.Set("content-type", "application/json")
+	req.Header.Set("user-agent", "laudro-webhook/1")
+	req.Header.Set("laudro-signature", sig)
+	req.Header.Set("rb-signature", sig)
+
+	client := http.Client{Timeout: webhookTimeout}
+	if a.d.HTTP != nil {
+		client = *a.d.HTTP
+		client.Timeout = webhookTimeout
+	}
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, &webhookUnreachable{reason: redactErr(err, site.secret)}
+	}
+	return resp, nil
+}
+
+func (a *app) webhookSend(cmd *cobra.Command, _ []string) error {
+	dirFlag, _ := cmd.Flags().GetString("dir")
+	urlFlag, _ := cmd.Flags().GetString("url")
+	tagsFlag, _ := cmd.Flags().GetString("tags")
+	site, err := a.webhookSiteFor(dirFlag, urlFlag)
+	if err != nil {
+		return err
+	}
+	target, env := site.target, site.env
 
 	tags := append([]string(nil), webhookDefaultTags...)
 	if strings.TrimSpace(tagsFlag) != "" {
@@ -199,48 +273,13 @@ func (a *app) webhookSend(cmd *cobra.Command, _ []string) error {
 		sort.Strings(tags)
 	}
 
-	now := time.Now()
-	if a.d.Now != nil {
-		now = a.d.Now()
+	resp, err := a.postWebhook(cmd.Context(), site, tags)
+	var unreachable *webhookUnreachable
+	if errors.As(err, &unreachable) {
+		return &cliError{exit: exitcode.Failed, code: "request_failed", msg: "could not reach " + target + ": is the site running? (" + unreachable.reason + ")"}
 	}
-	var raw [16]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		return err
-	}
-	siteID := env.get("LAUDRO_SITE_ID")
-	if siteID == "" {
-		siteID = "00000000-0000-4000-8000-000000000000" // a valid uuid; the site only checks it when its own site id is set
-	}
-	body, err := json.Marshal(webhookBody{
-		ID:     "evt_" + hex.EncodeToString(raw[:]),
-		Event:  "content.updated",
-		SiteID: siteID,
-		Tags:   tags,
-		At:     now.UTC().Format("2006-01-02T15:04:05.000Z"),
-	})
 	if err != nil {
 		return err
-	}
-	sig := signWebhook(secret, string(body), now.Unix())
-
-	req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, target, bytes.NewReader(body))
-	if err != nil {
-		return usagef("the webhook url is not valid")
-	}
-	req.Header.Set("content-type", "application/json")
-	req.Header.Set("user-agent", "laudro-webhook/1")
-	req.Header.Set("laudro-signature", sig)
-	req.Header.Set("rb-signature", sig)
-
-	client := http.Client{Timeout: webhookTimeout}
-	if a.d.HTTP != nil {
-		client = *a.d.HTTP
-		client.Timeout = webhookTimeout
-	}
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := client.Do(req)
-	if err != nil {
-		return &cliError{exit: exitcode.Failed, code: "request_failed", msg: "could not reach " + target + ": is the site running? (" + redactErr(err, secret) + ")"}
 	}
 	defer resp.Body.Close()
 	rb, _ := io.ReadAll(io.LimitReader(resp.Body, webhookBodyMax+1))

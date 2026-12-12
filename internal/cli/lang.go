@@ -150,6 +150,8 @@ func (a *app) langAdd(cmd *cobra.Command, args []string) error {
 	draftURL := ""
 	if res.JSON200.DraftUrl != nil {
 		draftURL = *res.JSON200.DraftUrl
+	} else if res.JSON200.DraftUrlSnake != nil {
+		draftURL = *res.JSON200.DraftUrlSnake
 	}
 	var file, warning, note, kept string
 	var werr error
@@ -167,7 +169,7 @@ func (a *app) langAdd(cmd *cobra.Command, args []string) error {
 	}
 	if a.asJSON(cmd) {
 		return a.printJSON(map[string]any{
-			"restaurantId": rest, "lang": code, "defaultLang": res.JSON200.DefaultLang,
+			"restaurantId": rest, "lang": code, "defaultLang": firstNonEmpty(res.JSON200.DefaultLang, res.JSON200.DefaultLangSnake),
 			"languages": res.JSON200.Languages, "pack": pack, "file": nilIfEmpty(file),
 			"warning": nilIfEmpty(warning), "draftUrl": nilIfEmpty(draftURL),
 			"kept": nilIfEmpty(kept), "note": nilIfEmpty(note),
@@ -343,7 +345,7 @@ func (a *app) langDefault(cmd *cobra.Command, args []string) error {
 	if a.asJSON(cmd) {
 		return a.printJSON(toLangsOut(*res.JSON200))
 	}
-	fmt.Fprintf(a.stdout, "The default language of resto %s is now %s.\n", rest, res.JSON200.DefaultLang)
+	fmt.Fprintf(a.stdout, "The default language of resto %s is now %s.\n", rest, toLangsOut(*res.JSON200).DefaultLang)
 	fmt.Fprintln(a.stdout, "Existing text stays as it is: it is not translated again. Write new text in the new default language.")
 	return nil
 }
@@ -375,7 +377,7 @@ func (a *app) restoLanguages(cmd *cobra.Command, rest uuid.UUID) (string, []stri
 	if err != nil {
 		return "", nil, err
 	}
-	return r.DefaultLang, r.Languages, nil
+	return restoDefaultLang(*r), r.Languages, nil
 }
 
 func (a *app) langList(cmd *cobra.Command, _ []string) error {
@@ -387,10 +389,10 @@ func (a *app) langList(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	def, langs := resto.DefaultLang, resto.Languages
-	// An older server sends no language_settings: then no Website or Console info is shown.
+	def, langs := restoDefaultLang(*resto), resto.Languages
+	// An older server sends no language settings: then no Website or Console info is shown.
 	settings := map[string]api.LanguageSetting{}
-	for _, s := range resto.LanguageSettings {
+	for _, s := range restoLangSettings(*resto) {
 		settings[s.Lang] = s
 	}
 	cwd, err := os.Getwd()

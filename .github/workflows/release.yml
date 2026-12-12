@@ -55,11 +55,29 @@ jobs:
           cache: false
       - name: Test
         run: go test ./...
+      # The GitHub release shows the CHANGELOG.md section of this version, word for word
+      # (Laudro engineering workflow ADR 0013). A final version without a section fails.
+      - name: Release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          v="${TAG#v}"
+          awk -v v="$v" '
+            /^## / { if (on) exit; h=$0; sub(/^## \[?v?/, "", h); split(h, a, /[] ]/); if (a[1] == v) { on=1; next } }
+            on { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            case "$v" in
+              *-*) echo "Pre-release of the next version." > "$RUNNER_TEMP/notes.md" ;;
+              *) echo "::error::CHANGELOG.md has no section for $v."; exit 1 ;;
+            esac
+          fi
+          cat "$RUNNER_TEMP/notes.md"
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: "v2.20.4"
-          args: release --clean
+          args: release --clean --release-notes ${{ runner.temp }}/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # A repository variable, not in the repo. The release fails when it is empty.

@@ -25,14 +25,6 @@ func parseUUID(flag, v string) (uuid.UUID, error) {
 	return id, nil
 }
 
-func requireResto(cmd *cobra.Command) (uuid.UUID, error) {
-	v, _ := cmd.Flags().GetString("resto")
-	if strings.TrimSpace(v) == "" {
-		return uuid.Nil, usagef("--resto is required: run `laudro resto list` to see your restos")
-	}
-	return parseUUID("resto", v)
-}
-
 func (a *app) orgCmd() *cobra.Command {
 	c := &cobra.Command{Use: "org", Short: "List and create your orgs", RunE: group}
 	list := &cobra.Command{Use: "list", Short: "List the orgs you have a role in", Args: noArgs, RunE: a.orgList}
@@ -273,7 +265,7 @@ func (a *app) sitesCmd() *cobra.Command { return a.siteGroup("sites", true) }
 func (a *app) siteGroup(use string, hidden bool) *cobra.Command {
 	c := &cobra.Command{Use: use, Short: "Create sites", RunE: group, Hidden: hidden}
 	create := &cobra.Command{Use: "create", Short: "Create a site and print its secret once", Args: noArgs, RunE: a.sitesCreate}
-	create.Flags().String("resto", "", "resto id (required)")
+	create.Flags().String("resto", "", restoFlagHelp)
 	create.Flags().String("origin", "", "the site's address, for example https://example.com")
 	managePath := &cobra.Command{
 		Use:   "manage-path [path]",
@@ -285,7 +277,7 @@ func (a *app) siteGroup(use string, hidden bool) *cobra.Command {
 		Args: cobra.MaximumNArgs(1),
 		RunE: a.siteManagePath,
 	}
-	managePath.Flags().String("resto", "", "resto id (default $LAUDRO_RESTO_ID, else .env.local)")
+	managePath.Flags().String("resto", "", restoFlagHelp)
 	managePath.Flags().String("site", "", "site id (default $LAUDRO_SITE_ID, else .env.local)")
 	managePath.Flags().Bool("clear", false, "remove the path")
 	c.AddCommand(create, managePath)
@@ -329,7 +321,7 @@ func (a *app) siteManagePath(cmd *cobra.Command, args []string) error {
 		}
 		path = &p
 	}
-	rest, err := a.langResto(cmd)
+	rest, err := a.resto(cmd, cwdLookup())
 	if err != nil {
 		return err
 	}
@@ -371,12 +363,12 @@ func (a *app) siteManagePath(cmd *cobra.Command, args []string) error {
 }
 
 func (a *app) sitesCreate(cmd *cobra.Command, _ []string) error {
-	rest, err := requireResto(cmd)
+	origin, _ := cmd.Flags().GetString("origin")
+	domain, err := originDomain(origin)
 	if err != nil {
 		return err
 	}
-	origin, _ := cmd.Flags().GetString("origin")
-	domain, err := originDomain(origin)
+	rest, err := a.resto(cmd, cwdLookup())
 	if err != nil {
 		return err
 	}
@@ -438,19 +430,19 @@ func (a *app) demoCmd() *cobra.Command {
 			"Then it fills the demo content again.\n" +
 			"It does not refresh your site's cache.",
 		Args: noArgs, RunE: a.demoReset}
-	reset.Flags().String("resto", "", "resto id (required)")
+	reset.Flags().String("resto", "", restoFlagHelp)
 	reset.Flags().Bool("yes", false, "confirm: there is no prompt")
 	c.AddCommand(reset, a.demoFlipCmd())
 	return c
 }
 
 func (a *app) demoReset(cmd *cobra.Command, _ []string) error {
-	rest, err := requireResto(cmd)
-	if err != nil {
-		return err
-	}
 	if yes, _ := cmd.Flags().GetBool("yes"); !yes {
 		return usagef("demo reset deletes the content of the resto: pass --yes to confirm")
+	}
+	rest, err := a.resto(cmd, cwdLookup())
+	if err != nil {
+		return err
 	}
 	c, err := a.authed(cmd)
 	if err != nil {
@@ -483,17 +475,13 @@ func (a *app) requestsCmd() *cobra.Command {
 		Args: noArgs,
 		RunE: a.requestsList,
 	}
-	list.Flags().String("resto", "", "resto id (required)")
+	list.Flags().String("resto", "", restoFlagHelp)
 	list.Flags().String("kind", "", "only this kind: booking, event or contact")
 	c.AddCommand(list)
 	return c
 }
 
 func (a *app) requestsList(cmd *cobra.Command, _ []string) error {
-	rest, err := requireResto(cmd)
-	if err != nil {
-		return err
-	}
 	params := &api.ListRequestsParams{}
 	if k, _ := cmd.Flags().GetString("kind"); k != "" {
 		switch k {
@@ -503,6 +491,10 @@ func (a *app) requestsList(cmd *cobra.Command, _ []string) error {
 		default:
 			return usagef("--kind must be booking, event or contact")
 		}
+	}
+	rest, err := a.resto(cmd, cwdLookup())
+	if err != nil {
+		return err
 	}
 	c, err := a.authed(cmd)
 	if err != nil {

@@ -63,26 +63,6 @@ func messagesDir(siteKit bool) string {
 	return "laudro/messages"
 }
 
-// langResto is the resto of a lang command: --resto, else LAUDRO_RESTO_ID from the environment,
-// else from .env.local (or .env) in the current folder. `laudro init` writes it there.
-func (a *app) langResto(cmd *cobra.Command) (uuid.UUID, error) {
-	if v, _ := cmd.Flags().GetString("resto"); strings.TrimSpace(v) != "" {
-		return parseUUID("resto", v)
-	}
-	dir, err := os.Getwd()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if v := loadSiteEnv(dir, a.d.Getenv).get("LAUDRO_RESTO_ID"); v != "" {
-		id, err := uuid.Parse(v)
-		if err != nil {
-			return uuid.Nil, usagef("LAUDRO_RESTO_ID is not a resto id: %q", v)
-		}
-		return id, nil
-	}
-	return uuid.Nil, usagef("which resto? Pass --resto <id>, or set LAUDRO_RESTO_ID (`laudro init` writes it to .env.local). `laudro resto list` shows your restos")
-}
-
 func (a *app) langGroup() *cobra.Command {
 	c := &cobra.Command{Use: "lang", Short: "Add, remove and list the languages of a resto", RunE: group}
 	add := &cobra.Command{
@@ -116,7 +96,7 @@ func (a *app) langGroup() *cobra.Command {
 		RunE:  a.langPull,
 	}
 	for _, x := range []*cobra.Command{add, remove, list, def, pull} {
-		x.Flags().String("resto", "", "resto id (default $LAUDRO_RESTO_ID, else .env.local)")
+		x.Flags().String("resto", "", restoFlagHelp)
 	}
 	c.AddCommand(add, remove, list, def, pull)
 	return c
@@ -127,7 +107,7 @@ func (a *app) langAdd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	rest, err := a.langResto(cmd)
+	rest, err := a.resto(cmd, cwdLookup())
 	if err != nil {
 		return err
 	}
@@ -299,7 +279,7 @@ func (a *app) langRemove(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	rest, err := a.langResto(cmd)
+	rest, err := a.resto(cmd, cwdLookup())
 	if err != nil {
 		return err
 	}
@@ -327,7 +307,7 @@ func (a *app) langDefault(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	rest, err := a.langResto(cmd)
+	rest, err := a.resto(cmd, cwdLookup())
 	if err != nil {
 		return err
 	}
@@ -381,7 +361,7 @@ func (a *app) restoLanguages(cmd *cobra.Command, rest uuid.UUID) (string, []stri
 }
 
 func (a *app) langList(cmd *cobra.Command, _ []string) error {
-	rest, err := a.langResto(cmd)
+	rest, err := a.resto(cmd, cwdLookup())
 	if err != nil {
 		return err
 	}
@@ -453,7 +433,7 @@ func (a *app) langList(cmd *cobra.Command, _ []string) error {
 }
 
 func (a *app) langPull(cmd *cobra.Command, _ []string) error {
-	rest, err := a.langResto(cmd)
+	rest, err := a.resto(cmd, cwdLookup())
 	if err != nil {
 		return err
 	}

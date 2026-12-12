@@ -30,7 +30,7 @@ func (a *app) initCmd() *cobra.Command {
 		Args: exactArgs(1),
 		RunE: a.init,
 	}
-	c.Flags().String("resto", "", "resto id (required)")
+	c.Flags().String("resto", "", "resto id (asks at a terminal when not given)")
 	c.Flags().String("origin", "", "the site's public address, for example https://example.com")
 	c.Flags().Bool("no-install", false, "do not run pnpm install")
 	c.Flags().Bool("no-git", false, "do not run git init")
@@ -38,10 +38,6 @@ func (a *app) initCmd() *cobra.Command {
 }
 
 func (a *app) init(cmd *cobra.Command, args []string) error {
-	rest, err := requireResto(cmd)
-	if err != nil {
-		return err
-	}
 	origin, _ := cmd.Flags().GetString("origin")
 	origin = strings.TrimSpace(origin)
 	domain, err := originDomain(origin)
@@ -56,6 +52,10 @@ func (a *app) init(cmd *cobra.Command, args []string) error {
 	}
 	// Everything that can be checked without the API comes first, so a bad folder costs no site secret.
 	if err := checkTargetDir(dir); err != nil {
+		return err
+	}
+	rest, err := a.resto(cmd, restoLookup{})
+	if err != nil {
 		return err
 	}
 	siteFS, err := scaffold.Site()

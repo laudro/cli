@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -28,7 +29,7 @@ func (a *app) demoFlipCmd() *cobra.Command {
 		Args: noArgs,
 		RunE: a.demoFlip,
 	}
-	flip.Flags().String("resto", "", "resto id (required)")
+	flip.Flags().String("resto", "", "resto id (default $LAUDRO_RESTO_ID, else .env.local in --dir, else asks)")
 	flip.Flags().String("dir", ".", "the site folder (reads .env.local, then .env)")
 	flip.Flags().String("url", "", "webhook url (default "+webhookDefaultURL+"; $SITE_URL"+webhookPath+" when SITE_URL is a local address)")
 	return flip
@@ -55,14 +56,18 @@ type demoFlipWebhook struct {
 }
 
 func (a *app) demoFlip(cmd *cobra.Command, _ []string) error {
-	rest, err := requireResto(cmd)
-	if err != nil {
-		return err
-	}
 	dirFlag, _ := cmd.Flags().GetString("dir")
 	urlFlag, _ := cmd.Flags().GetString("url")
 	// Check the site first: without a secret nothing is changed.
 	site, err := a.webhookSiteFor(dirFlag, urlFlag)
+	if err != nil {
+		return err
+	}
+	dir, err := filepath.Abs(dirFlag)
+	if err != nil {
+		return err
+	}
+	rest, err := a.resto(cmd, restoLookup{dir: dir})
 	if err != nil {
 		return err
 	}

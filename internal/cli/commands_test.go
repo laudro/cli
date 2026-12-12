@@ -1341,7 +1341,7 @@ func TestMissingRestoSaysHowToFix(t *testing.T) {
 	e.handler = func(http.ResponseWriter, *http.Request, int) { t.Error("no request expected") }
 	for _, args := range [][]string{{"site", "create"}, {"demo", "reset", "--yes"}, {"init", t.TempDir() + "/x"}} {
 		code, _, errs := e.run(args...)
-		if code != exitcode.Usage || !strings.Contains(errs, "--resto is required: run `laudro resto list` to see your restos") {
+		if code != exitcode.Usage || !strings.Contains(errs, "which resto? Pass --resto <id>") || !strings.Contains(errs, "`laudro resto list` shows your restos") {
 			t.Errorf("%v: code=%d err=%q", args, code, errs)
 		}
 	}

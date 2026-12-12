@@ -419,11 +419,12 @@ func TestReadmeAndChangelogSayCamelCase(t *testing.T) {
 		t.Error("README.md does not say that every --json output uses camelCase keys")
 	}
 	changelog := read("CHANGELOG.md")
-	i := strings.Index(changelog, "## v0.3.0")
+	const heading = "## [0.3.0] - " // Keep a Changelog 1.1.0
+	i := strings.Index(changelog, heading)
 	if i < 0 {
-		t.Fatal("CHANGELOG.md has no v0.3.0 entry")
+		t.Fatal("CHANGELOG.md has no 0.3.0 entry")
 	}
-	entry := changelog[i+len("## v0.3.0"):]
+	entry := changelog[i+len(heading):]
 	if j := strings.Index(entry, "\n## "); j >= 0 {
 		entry = entry[:j]
 	}

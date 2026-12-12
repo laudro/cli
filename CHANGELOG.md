@@ -7,6 +7,35 @@ release shows the same section as this file.
 
 ## [Unreleased]
 
+### Added
+
+- `laudro link` connects a site folder to a resto, for example a site you cloned on a new computer.
+  It makes a new site and writes `LAUDRO_RESTO_ID`, `LAUDRO_SITE_ID` and `LAUDRO_SITE_SECRET` to
+  `.env.local`. It keeps the other lines and never prints the secret.
+- `laudro status` shows the CLI version, the API url, who is signed in, what the folder is linked to,
+  and the next command to run. It never prints a secret.
+- `laudro api <method> <path>` calls any route of the manage API with your token, for example
+  `laudro api GET /me`. Every method but GET asks first, or needs `--yes`.
+- `laudro issue` opens a GitHub issue with your CLI version and system filled in.
+- A typo in a command or a flag gets a suggestion, for example `Did you mean "list"?`.
+- A usage error in text output ends with the `--help` command to run.
+- Colors in the brand palette at a terminal: commands in teal, ok/warn/fail in green, yellow and
+  red (`doctor`, `status`), errors in red. `laudro --help` and a successful `laudro auth login` show
+  the laudro wordmark. There are no colors and no wordmark with `--json` or in a pipe.
+  `--no-color` or `NO_COLOR=1` turns colors off; `FORCE_COLOR=1` turns them on in a pipe.
+
+### Changed
+
+- You do not need to give `--resto` every time. `site create`, `demo reset`, `demo flip`,
+  `requests list`, `site manage-path` and `lang` take the resto from `LAUDRO_RESTO_ID` in the
+  shell, then from `.env.local` (or `.env`) in the site folder. At a terminal, with no resto found,
+  they (and `init`) show your restos and ask which one to use. With one resto, they use it.
+  With `--json` or without a terminal they never ask: they fail and say how to name the resto.
+- When the resto does not come from `--resto`, the command first names it on stderr, for example
+  `Resto 3f2b… (from .env.local)`. `--json` output does not change.
+- `demo reset` checks `--yes` before it looks for the resto.
+- When the API cannot be reached, the error names the API url and how to change it.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

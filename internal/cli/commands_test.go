@@ -83,6 +83,7 @@ type testEnv struct {
 	environ  []string
 	stdin    string // answer to the delete prompt
 	tty      bool   // stdin is a terminal
+	outTTY   bool   // stdout is a terminal (the banner shows)
 }
 
 func newEnv(t *testing.T) *testEnv {
@@ -131,9 +132,10 @@ func (e *testEnv) run(args ...string) (int, string, string) {
 			e.installs = append(e.installs, dir+" "+name+" "+strings.Join(args, " "))
 			return e.runErr
 		},
-		Environ:         func() []string { return e.environ },
-		Stdin:           strings.NewReader(e.stdin),
-		StdinIsTerminal: func() bool { return e.tty },
+		Environ:          func() []string { return e.environ },
+		Stdin:            strings.NewReader(e.stdin),
+		StdinIsTerminal:  func() bool { return e.tty },
+		StdoutIsTerminal: func() bool { return e.outTTY },
 	}
 	var out, errb bytes.Buffer
 	code := ExecuteWith(d, args, &out, &errb)
@@ -1341,7 +1343,7 @@ func TestMissingRestoSaysHowToFix(t *testing.T) {
 	e.handler = func(http.ResponseWriter, *http.Request, int) { t.Error("no request expected") }
 	for _, args := range [][]string{{"site", "create"}, {"demo", "reset", "--yes"}, {"init", t.TempDir() + "/x"}} {
 		code, _, errs := e.run(args...)
-		if code != exitcode.Usage || !strings.Contains(errs, "--resto is required: run `laudro resto list` to see your restos") {
+		if code != exitcode.Usage || !strings.Contains(errs, "which resto? Pass --resto <id>") || !strings.Contains(errs, "`laudro resto list` shows your restos") {
 			t.Errorf("%v: code=%d err=%q", args, code, errs)
 		}
 	}
@@ -1362,6 +1364,17 @@ func TestOrgForbiddenDetailReachesUser(t *testing.T) {
 	e.handler = func(w http.ResponseWriter, _ *http.Request, _ int) { problem(w, 403, "forbidden", msg) }
 	code, _, errs := e.run("resto", "create", "--demo", "--name", "X", "--org", oid)
 	if code != exitcode.Failed || !strings.Contains(errs, msg) {
+		t.Fatalf("code=%d err=%q", code, errs)
+	}
+}
+
+func TestServerDownSaysWhatToCheck(t *testing.T) {
+	e := newEnv(t)
+	e.signIn()
+	url := e.srv.URL
+	e.srv.Close()
+	code, _, errs := e.run("resto", "list")
+	if code != exitcode.Failed || !strings.Contains(errs, "Check your connection and the API url "+url+" (--api-url or LAUDRO_CLI_API_URL).") {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
 }

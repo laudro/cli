@@ -451,3 +451,18 @@ func TestRewritePackageJSON(t *testing.T) {
 		t.Error("want an error for another workspace: dependency")
 	}
 }
+
+func TestInitPicksTheRestoAtATerminal(t *testing.T) {
+	e := newEnv(t)
+	e.signIn()
+	e.tty = true
+	e.handler = linkAPI
+	dir := filepath.Join(t.TempDir(), "site")
+	code, _, errs := e.run("init", dir, "--no-install", "--no-git")
+	if code != exitcode.OK || !strings.Contains(errs, "Resto Demo Cafe ("+rid+"), your only resto") {
+		t.Fatalf("code=%d err=%q", code, errs)
+	}
+	if e.reqs[1].Path != "/manage/v1/restaurants/"+rid+"/sites" {
+		t.Fatalf("reqs = %+v", e.reqs)
+	}
+}

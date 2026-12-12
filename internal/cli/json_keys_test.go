@@ -169,6 +169,9 @@ func jsonCases() map[string]jsonCase {
 		"update": {run: func(t *testing.T) (int, string, string) {
 			return newSelf(t, "linux").run("update", "--json")
 		}},
+		"link": {run: func(t *testing.T) (int, string, string) {
+			return signedInEnv(t).run("link", "--resto", rid, "--dir", t.TempDir(), "--json")
+		}},
 		// On a 401 the output names where the secret came from; body is the site's answer as is.
 		"webhook send": {run: webhook401, wantCode: exitcode.Failed, skip: []string{"body"}},
 	}

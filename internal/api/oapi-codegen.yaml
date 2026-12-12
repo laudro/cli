@@ -6,3 +6,5 @@ generate:
 output-options:
   skip-prune: true
   response-type-suffix: Result
+  overlay:
+    path: overlay.yaml

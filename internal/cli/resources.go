@@ -231,7 +231,8 @@ func (a *app) restaurantsCreate(cmd *cobra.Command, _ []string) error {
 		if err != nil {
 			return err
 		}
-		body.DefaultLang = &l
+		// Both keys, same value: an API before @laudrohq/contracts 0.3.0 reads only default_lang.
+		body.DefaultLang, body.DefaultLangSnake = &l, &l
 	}
 	if strings.TrimSpace(orgFlag) != "" {
 		org, err := parseUUID("org", orgFlag)
@@ -439,7 +440,7 @@ func (a *app) demoCmd() *cobra.Command {
 		Args: noArgs, RunE: a.demoReset}
 	reset.Flags().String("resto", "", "resto id (required)")
 	reset.Flags().Bool("yes", false, "confirm: there is no prompt")
-	c.AddCommand(reset)
+	c.AddCommand(reset, a.demoFlipCmd())
 	return c
 }
 

@@ -223,7 +223,11 @@ type CreateOrganisationResponse struct {
 // CreateRestaurantBody defines model for CreateRestaurantBody.
 type CreateRestaurantBody struct {
 	// DefaultLang The language of the content you write. Without it: en. languages starts as just this code.
-	DefaultLang *string `json:"default_lang,omitempty"`
+	DefaultLang *string `json:"defaultLang,omitempty"`
+
+	// DefaultLangSnake Deprecated: use defaultLang. Giving both with different values is refused.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	DefaultLangSnake *string `json:"default_lang,omitempty"`
 
 	// Demo Only demo restaurants can be made here.
 	Demo CreateRestaurantBodyDemo `json:"demo"`
@@ -304,8 +308,12 @@ type LanguageSetting struct {
 
 // LanguagesResponse defines model for LanguagesResponse.
 type LanguagesResponse struct {
-	DefaultLang string   `json:"default_lang"`
-	Languages   []string `json:"languages"`
+	DefaultLang string `json:"defaultLang"`
+
+	// DefaultLangSnake Deprecated: use defaultLang.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	DefaultLangSnake string   `json:"default_lang"`
+	Languages        []string `json:"languages"`
 }
 
 // ManageOrganisation defines model for ManageOrganisation.
@@ -345,16 +353,24 @@ type ManageRequestKind string
 // ManageRestaurant defines model for ManageRestaurant.
 type ManageRestaurant struct {
 	// DefaultLang The source language of the restaurant's content.
-	DefaultLang string `json:"default_lang"`
+	DefaultLang string `json:"defaultLang"`
+
+	// DefaultLangSnake Deprecated: use defaultLang.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	DefaultLangSnake string `json:"default_lang"`
 
 	// DemoEndsAt End of the demo time limit. Null when there is no limit, the restaurant is not a demo, or you have only the restaurant-level developer role on it (that role cannot read the limit).
 	DemoEndsAt *time.Time         `json:"demoEndsAt"`
 	Id         openapi_types.UUID `json:"id"`
 
 	// LanguageSettings For each code in languages: web says whether the restaurant's site serves it, console whether the staff console offers it.
-	LanguageSettings []LanguageSetting `json:"language_settings"`
+	LanguageSettings []LanguageSetting `json:"languageSettings"`
 
-	// Languages Every language the restaurant serves. Holds default_lang.
+	// LanguageSettingsSnake Deprecated: use languageSettings.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	LanguageSettingsSnake []LanguageSetting `json:"language_settings"`
+
+	// Languages Every language the restaurant serves. Holds defaultLang.
 	Languages      []string               `json:"languages"`
 	Name           string                 `json:"name"`
 	OrganisationId openapi_types.UUID     `json:"organisationId"`
@@ -450,6 +466,24 @@ type SetBookingManagePathResponse struct {
 	SiteId            openapi_types.UUID `json:"siteId"`
 }
 
+// ToggleDemoSoldOutResponse defines model for ToggleDemoSoldOutResponse.
+type ToggleDemoSoldOutResponse struct {
+	// Item The dish that was flipped: the first dish of the main menu.
+	Item struct {
+		Id openapi_types.UUID `json:"id"`
+
+		// Name The dish name in the default language.
+		Name string `json:"name"`
+	} `json:"item"`
+	RestaurantId openapi_types.UUID `json:"restaurantId"`
+
+	// SoldOut True when the dish is now sold out.
+	SoldOut bool `json:"soldOut"`
+
+	// SoldOutUntil The last day the dish is sold out (YYYY-MM-DD, restaurant time zone), or null when it is on sale.
+	SoldOutUntil *string `json:"soldOutUntil"`
+}
+
 // TokenExchangeBody defines model for TokenExchangeBody.
 type TokenExchangeBody struct {
 	DeviceCode string `json:"deviceCode"`
@@ -502,6 +536,12 @@ type CreateRestaurantParams struct {
 
 // ResetDemoParams defines parameters for ResetDemo.
 type ResetDemoParams struct {
+	// IdempotencyKey Optional. 1 to 255 printable ASCII characters. Keys are per token and last 24 hours. Repeating a key with the same body replays the stored response (same status, header `Idempotent-Replayed: true`). A different body returns 422. While the first request still runs, a repeat returns 409 with `Retry-After`. A failed request frees the key.
+	IdempotencyKey *IdempotencyKeyOptional `json:"Idempotency-Key,omitempty"`
+}
+
+// ToggleDemoSoldOutParams defines parameters for ToggleDemoSoldOut.
+type ToggleDemoSoldOutParams struct {
 	// IdempotencyKey Optional. 1 to 255 printable ASCII characters. Keys are per token and last 24 hours. Repeating a key with the same body replays the stored response (same status, header `Idempotent-Replayed: true`). A different body returns 422. While the first request still runs, a repeat returns 409 with `Retry-After`. A failed request frees the key.
 	IdempotencyKey *IdempotencyKeyOptional `json:"Idempotency-Key,omitempty"`
 }
@@ -741,7 +781,7 @@ type ClientInterface interface {
 	// Corresponds with POST /organisations (the `CreateOrganisation` operationId).
 	CreateOrganisation(ctx context.Context, params *CreateOrganisationParams, body CreateOrganisationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListRestaurants Restaurants the developer can see, in every organisation. `language_settings` says per language whether the site (`web`) and the console (`console`) use it.
+	// ListRestaurants Restaurants the developer can see, in every organisation. `languageSettings` (alias `language_settings`, deprecated) says per language whether the site (`web`) and the console (`console`) use it.
 	//
 	// Corresponds with GET /restaurants (the `ListRestaurants` operationId).
 	ListRestaurants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -784,19 +824,24 @@ type ClientInterface interface {
 	// Corresponds with POST /restaurants/{id}/demo/reset (the `ResetDemo` operationId).
 	ResetDemo(ctx context.Context, id openapi_types.UUID, params *ResetDemoParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ToggleDemoSoldOut Flip the sold-out state of one dish of a demo restaurant: the first dish of the main menu. Sold out lasts until the end of today in the restaurant's time zone; a second call puts it back on sale. The change reaches each site with a webhook (tag `rb:menus`). No request body. 30 per hour and 200 per day per developer.
+	//
+	// Corresponds with POST /restaurants/{id}/demo/toggle-sold-out (the `ToggleDemoSoldOut` operationId).
+	ToggleDemoSoldOut(ctx context.Context, id openapi_types.UUID, params *ToggleDemoSoldOutParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetSitePack The approved site words of a language as a nested tree, over the English words (a word not approved yet is English). Never a draft. The words belong to the organisation of the restaurant.
 	//
 	// Corresponds with GET /restaurants/{id}/language-packs/{lang}/site (the `GetSitePack` operationId).
 	GetSitePack(ctx context.Context, id openapi_types.UUID, lang string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddLanguageWithBody Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+	// AddLanguageWithBody Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /restaurants/{id}/languages (the `AddLanguage` operationId).
 	AddLanguageWithBody(ctx context.Context, id openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddLanguage Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+	// AddLanguage Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -989,7 +1034,7 @@ func (c *Client) CreateOrganisation(ctx context.Context, params *CreateOrganisat
 	return c.Client.Do(req)
 }
 
-// ListRestaurants Restaurants the developer can see, in every organisation. `language_settings` says per language whether the site (`web`) and the console (`console`) use it.
+// ListRestaurants Restaurants the developer can see, in every organisation. `languageSettings` (alias `language_settings`, deprecated) says per language whether the site (`web`) and the console (`console`) use it.
 //
 // Corresponds with GET /restaurants (the `ListRestaurants` operationId).
 func (c *Client) ListRestaurants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1102,6 +1147,21 @@ func (c *Client) ResetDemo(ctx context.Context, id openapi_types.UUID, params *R
 	return c.Client.Do(req)
 }
 
+// ToggleDemoSoldOut Flip the sold-out state of one dish of a demo restaurant: the first dish of the main menu. Sold out lasts until the end of today in the restaurant's time zone; a second call puts it back on sale. The change reaches each site with a webhook (tag `rb:menus`). No request body. 30 per hour and 200 per day per developer.
+//
+// Corresponds with POST /restaurants/{id}/demo/toggle-sold-out (the `ToggleDemoSoldOut` operationId).
+func (c *Client) ToggleDemoSoldOut(ctx context.Context, id openapi_types.UUID, params *ToggleDemoSoldOutParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewToggleDemoSoldOutRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetSitePack The approved site words of a language as a nested tree, over the English words (a word not approved yet is English). Never a draft. The words belong to the organisation of the restaurant.
 //
 // Corresponds with GET /restaurants/{id}/language-packs/{lang}/site (the `GetSitePack` operationId).
@@ -1117,7 +1177,7 @@ func (c *Client) GetSitePack(ctx context.Context, id openapi_types.UUID, lang st
 	return c.Client.Do(req)
 }
 
-// AddLanguageWithBody Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+// AddLanguageWithBody Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1134,7 +1194,7 @@ func (c *Client) AddLanguageWithBody(ctx context.Context, id openapi_types.UUID,
 	return c.Client.Do(req)
 }
 
-// AddLanguage Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+// AddLanguage Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1673,6 +1733,55 @@ func NewResetDemoRequest(server string, id openapi_types.UUID, params *ResetDemo
 	return req, nil
 }
 
+// NewToggleDemoSoldOutRequest constructs an http.Request for the ToggleDemoSoldOut method
+func NewToggleDemoSoldOutRequest(server string, id openapi_types.UUID, params *ToggleDemoSoldOutParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/restaurants/%s/demo/toggle-sold-out", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewGetSitePackRequest constructs an http.Request for the GetSitePack method
 func NewGetSitePackRequest(server string, id openapi_types.UUID, lang string) (*http.Request, error) {
 	var err error
@@ -2084,7 +2193,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /organisations (the `CreateOrganisation` operationId).
 	CreateOrganisationWithResponse(ctx context.Context, params *CreateOrganisationParams, body CreateOrganisationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrganisationResult, error)
 
-	// ListRestaurantsWithResponse Restaurants the developer can see, in every organisation. `language_settings` says per language whether the site (`web`) and the console (`console`) use it.
+	// ListRestaurantsWithResponse Restaurants the developer can see, in every organisation. `languageSettings` (alias `language_settings`, deprecated) says per language whether the site (`web`) and the console (`console`) use it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -2133,6 +2242,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /restaurants/{id}/demo/reset (the `ResetDemo` operationId).
 	ResetDemoWithResponse(ctx context.Context, id openapi_types.UUID, params *ResetDemoParams, reqEditors ...RequestEditorFn) (*ResetDemoResult, error)
 
+	// ToggleDemoSoldOutWithResponse Flip the sold-out state of one dish of a demo restaurant: the first dish of the main menu. Sold out lasts until the end of today in the restaurant's time zone; a second call puts it back on sale. The change reaches each site with a webhook (tag `rb:menus`). No request body. 30 per hour and 200 per day per developer.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /restaurants/{id}/demo/toggle-sold-out (the `ToggleDemoSoldOut` operationId).
+	ToggleDemoSoldOutWithResponse(ctx context.Context, id openapi_types.UUID, params *ToggleDemoSoldOutParams, reqEditors ...RequestEditorFn) (*ToggleDemoSoldOutResult, error)
+
 	// GetSitePackWithResponse The approved site words of a language as a nested tree, over the English words (a word not approved yet is English). Never a draft. The words belong to the organisation of the restaurant.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2140,14 +2256,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /restaurants/{id}/language-packs/{lang}/site (the `GetSitePack` operationId).
 	GetSitePackWithResponse(ctx context.Context, id openapi_types.UUID, lang string, reqEditors ...RequestEditorFn) (*GetSitePackResult, error)
 
-	// AddLanguageWithBodyWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+	// AddLanguageWithBodyWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /restaurants/{id}/languages (the `AddLanguage` operationId).
 	AddLanguageWithBodyWithResponse(ctx context.Context, id openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLanguageResult, error)
 
-	// AddLanguageWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+	// AddLanguageWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2984,6 +3100,89 @@ func (r ResetDemoResult) ContentType() string {
 	return ""
 }
 
+// ToggleDemoSoldOutResult200Headers the declared response headers of an HTTP 200 response for ToggleDemoSoldOut
+type ToggleDemoSoldOutResult200Headers struct {
+	IdempotentReplayed *string
+}
+
+type ToggleDemoSoldOutResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ToggleDemoSoldOutResponse
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ToggleDemoSoldOutResult200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ToggleDemoSoldOutResult) GetJSON200() *ToggleDemoSoldOutResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ToggleDemoSoldOutResult) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ToggleDemoSoldOutResult) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ToggleDemoSoldOutResult) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ToggleDemoSoldOutResult) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ToggleDemoSoldOutResult) GetApplicationproblemJSON429() *Problem {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ToggleDemoSoldOutResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ToggleDemoSoldOutResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ToggleDemoSoldOutResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ToggleDemoSoldOutResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSitePackResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3081,13 +3280,21 @@ type AddLanguageResult struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
-		DefaultLang string `json:"default_lang"`
+		DefaultLang string `json:"defaultLang"`
+
+		// DefaultLangSnake Deprecated: use defaultLang.
+		// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+		DefaultLangSnake string `json:"default_lang"`
 
 		// DraftUrl Only when pack is none: the developer site page where the language words are drafted and approved.
-		DraftUrl  *string  `json:"draft_url,omitempty"`
-		Languages []string `json:"languages"`
+		DraftUrl *string `json:"draftUrl,omitempty"`
 
-		// Pack Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draft_url.
+		// DraftUrlSnake Deprecated: use draftUrl. Same value.
+		// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+		DraftUrlSnake *string  `json:"draft_url,omitempty"`
+		Languages     []string `json:"languages"`
+
+		// Pack Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draftUrl.
 		Pack AddLanguage200JSONResponseBodyPack `json:"pack"`
 	}
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
@@ -3108,13 +3315,21 @@ type AddLanguageResult struct {
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r AddLanguageResult) GetJSON200() *struct {
-	DefaultLang string `json:"default_lang"`
+	DefaultLang string `json:"defaultLang"`
+
+	// DefaultLangSnake Deprecated: use defaultLang.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	DefaultLangSnake string `json:"default_lang"`
 
 	// DraftUrl Only when pack is none: the developer site page where the language words are drafted and approved.
-	DraftUrl  *string  `json:"draft_url,omitempty"`
-	Languages []string `json:"languages"`
+	DraftUrl *string `json:"draftUrl,omitempty"`
 
-	// Pack Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draft_url.
+	// DraftUrlSnake Deprecated: use draftUrl. Same value.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	DraftUrlSnake *string  `json:"draft_url,omitempty"`
+	Languages     []string `json:"languages"`
+
+	// Pack Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draftUrl.
 	Pack AddLanguage200JSONResponseBodyPack `json:"pack"`
 } {
 	return r.JSON200
@@ -3661,7 +3876,7 @@ func (c *ClientWithResponses) CreateOrganisationWithResponse(ctx context.Context
 	return ParseCreateOrganisationResult(rsp)
 }
 
-// ListRestaurantsWithResponse Restaurants the developer can see, in every organisation. `language_settings` says per language whether the site (`web`) and the console (`console`) use it.
+// ListRestaurantsWithResponse Restaurants the developer can see, in every organisation. `languageSettings` (alias `language_settings`, deprecated) says per language whether the site (`web`) and the console (`console`) use it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -3752,6 +3967,19 @@ func (c *ClientWithResponses) ResetDemoWithResponse(ctx context.Context, id open
 	return ParseResetDemoResult(rsp)
 }
 
+// ToggleDemoSoldOutWithResponse Flip the sold-out state of one dish of a demo restaurant: the first dish of the main menu. Sold out lasts until the end of today in the restaurant's time zone; a second call puts it back on sale. The change reaches each site with a webhook (tag `rb:menus`). No request body. 30 per hour and 200 per day per developer.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /restaurants/{id}/demo/toggle-sold-out (the `ToggleDemoSoldOut` operationId).
+func (c *ClientWithResponses) ToggleDemoSoldOutWithResponse(ctx context.Context, id openapi_types.UUID, params *ToggleDemoSoldOutParams, reqEditors ...RequestEditorFn) (*ToggleDemoSoldOutResult, error) {
+	rsp, err := c.ToggleDemoSoldOut(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseToggleDemoSoldOutResult(rsp)
+}
+
 // GetSitePackWithResponse The approved site words of a language as a nested tree, over the English words (a word not approved yet is English). Never a draft. The words belong to the organisation of the restaurant.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3765,7 +3993,7 @@ func (c *ClientWithResponses) GetSitePackWithResponse(ctx context.Context, id op
 	return ParseGetSitePackResult(rsp)
 }
 
-// AddLanguageWithBodyWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+// AddLanguageWithBodyWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -3778,7 +4006,7 @@ func (c *ClientWithResponses) AddLanguageWithBodyWithResponse(ctx context.Contex
 	return ParseAddLanguageResult(rsp)
 }
 
-// AddLanguageWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draft_url` to draft them). Needs the agency or developer role on the restaurant.
+// AddLanguageWithResponse Add a language to `languages`. Adding one that is there changes nothing. The api starts translating the content into it. `pack` says where the site words come from: `builtin` (en, et), `approved` (fetch them from the site pack route) or `none` (open `draftUrl` to draft them; `draft_url` is a deprecated alias with the same value). Needs the agency or developer role on the restaurant.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4512,6 +4740,80 @@ func ParseResetDemoResult(rsp *http.Response) (*ResetDemoResult, error) {
 	return response, nil
 }
 
+// ParseToggleDemoSoldOutResult parses an HTTP response from a ToggleDemoSoldOutWithResponse call
+func ParseToggleDemoSoldOutResult(rsp *http.Response) (*ToggleDemoSoldOutResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ToggleDemoSoldOutResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ToggleDemoSoldOutResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ToggleDemoSoldOutResult200Headers
+		if values := rsp.Header.Values("Idempotent-Replayed"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Idempotent-Replayed", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.IdempotentReplayed = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetSitePackResult parses an HTTP response from a GetSitePackWithResponse call
 func ParseGetSitePackResult(rsp *http.Response) (*GetSitePackResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -4597,13 +4899,21 @@ func ParseAddLanguageResult(rsp *http.Response) (*AddLanguageResult, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			DefaultLang string `json:"default_lang"`
+			DefaultLang string `json:"defaultLang"`
+
+			// DefaultLangSnake Deprecated: use defaultLang.
+			// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+			DefaultLangSnake string `json:"default_lang"`
 
 			// DraftUrl Only when pack is none: the developer site page where the language words are drafted and approved.
-			DraftUrl  *string  `json:"draft_url,omitempty"`
-			Languages []string `json:"languages"`
+			DraftUrl *string `json:"draftUrl,omitempty"`
 
-			// Pack Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draft_url.
+			// DraftUrlSnake Deprecated: use draftUrl. Same value.
+			// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+			DraftUrlSnake *string  `json:"draft_url,omitempty"`
+			Languages     []string `json:"languages"`
+
+			// Pack Where the site words of the language come from. builtin: en and et ship in the CLI and site-kit. approved: the organisation has an approved site word list (GET .../language-packs/{lang}/site). none: there is no checked list yet; see draftUrl.
 			Pack AddLanguage200JSONResponseBodyPack `json:"pack"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

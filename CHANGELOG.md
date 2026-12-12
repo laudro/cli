@@ -7,6 +7,15 @@ release shows the same section as this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
+### Added
+
+- `laudro demo flip --resto <id>` marks the first dish of a demo resto sold out (or on sale again)
+  and sends the `rb:menus` webhook to your local site, so you can watch the menu page change. Run
+  it in the site folder; `--dir` and `--url` work as in `laudro webhook send`. It only changes a
+  demo resto.
+
 ## [0.3.0] - 2026-12-11
 
 ### Changed

@@ -1,0 +1,17 @@
+overlay: 1.0.0
+info:
+  title: Go names for the deprecated snake_case aliases
+  version: 1.0.0
+# @laudrohq/contracts 0.3.0 sends each renamed key twice: camelCase (defaultLang, languageSettings,
+# draftUrl) and its deprecated snake_case alias. Both map to the same Go field name, so the client
+# does not compile. Keep the aliases (older APIs send only them) under other Go names.
+actions:
+  - target: $..properties.default_lang
+    update:
+      x-go-name: DefaultLangSnake
+  - target: $..properties.language_settings
+    update:
+      x-go-name: LanguageSettingsSnake
+  - target: $..properties.draft_url
+    update:
+      x-go-name: DraftUrlSnake

@@ -38,9 +38,37 @@ type langsOut struct {
 	Languages   []string `json:"languages"`
 }
 
+// The manage API sends defaultLang, languageSettings and draftUrl next to their deprecated
+// snake_case aliases (Go fields ...Snake); an older API sends only the aliases. Read the camelCase
+// key first and the alias when the camelCase one is missing.
+
+// firstNonEmpty returns the first of vs that is not "".
+func firstNonEmpty(vs ...string) string {
+	for _, v := range vs {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// restoDefaultLang is the default language of a resto: defaultLang, else default_lang.
+func restoDefaultLang(r api.ManageRestaurant) string {
+	return firstNonEmpty(r.DefaultLang, r.DefaultLangSnake)
+}
+
+// restoLangSettings is the language settings of a resto: languageSettings, else language_settings.
+func restoLangSettings(r api.ManageRestaurant) []api.LanguageSetting {
+	if r.LanguageSettings != nil {
+		return r.LanguageSettings
+	}
+	return r.LanguageSettingsSnake
+}
+
 func toRestoOut(r api.ManageRestaurant) restoOut {
-	settings := make([]langSettingOut, 0, len(r.LanguageSettings))
-	for _, s := range r.LanguageSettings {
+	ls := restoLangSettings(r)
+	settings := make([]langSettingOut, 0, len(ls))
+	for _, s := range ls {
 		settings = append(settings, langSettingOut{Lang: s.Lang, Web: s.Web, Console: s.Console})
 	}
 	return restoOut{
@@ -50,7 +78,7 @@ func toRestoOut(r api.ManageRestaurant) restoOut {
 		OrganisationID:   r.OrganisationId,
 		SitesCount:       r.SitesCount,
 		DemoEndsAt:       r.DemoEndsAt,
-		DefaultLang:      r.DefaultLang,
+		DefaultLang:      restoDefaultLang(r),
 		Languages:        r.Languages,
 		LanguageSettings: settings,
 	}
@@ -65,5 +93,5 @@ func toRestosOut(rs []api.ManageRestaurant) []restoOut {
 }
 
 func toLangsOut(l api.LanguagesResponse) langsOut {
-	return langsOut{DefaultLang: l.DefaultLang, Languages: l.Languages}
+	return langsOut{DefaultLang: firstNonEmpty(l.DefaultLang, l.DefaultLangSnake), Languages: l.Languages}
 }

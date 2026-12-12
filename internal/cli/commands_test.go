@@ -1365,3 +1365,14 @@ func TestOrgForbiddenDetailReachesUser(t *testing.T) {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
 }
+
+func TestServerDownSaysWhatToCheck(t *testing.T) {
+	e := newEnv(t)
+	e.signIn()
+	url := e.srv.URL
+	e.srv.Close()
+	code, _, errs := e.run("resto", "list")
+	if code != exitcode.Failed || !strings.Contains(errs, "Check your connection and the API url "+url+" (--api-url or LAUDRO_CLI_API_URL).") {
+		t.Fatalf("code=%d err=%q", code, errs)
+	}
+}

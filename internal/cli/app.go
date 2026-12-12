@@ -186,7 +186,14 @@ func exactArgs(n int) cobra.PositionalArgs {
 // group is the RunE of a command that only holds subcommands: help, or a usage error for a typo.
 func group(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 {
-		return usagef("unknown command %q for %q", args[0], cmd.CommandPath())
+		msg := fmt.Sprintf("unknown command %q for %q", args[0], cmd.CommandPath())
+		if cmd.SuggestionsMinimumDistance <= 0 {
+			cmd.SuggestionsMinimumDistance = 2 // cobra's default, which SuggestionsFor does not set
+		}
+		if s := cmd.SuggestionsFor(args[0]); len(s) > 0 {
+			msg += fmt.Sprintf(". Did you mean %q?", s[0])
+		}
+		return &usageError{errors.New(msg)}
 	}
 	return cmd.Help()
 }
@@ -239,8 +246,8 @@ func newRoot(a *app) *cobra.Command {
 	root.SetErr(a.stderr)
 	root.PersistentFlags().Bool("json", false, "print machine-readable JSON")
 	root.PersistentFlags().String("api-url", "", "API base url (default $LAUDRO_CLI_API_URL, else the built-in default)")
-	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return &usageError{err}
+	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		return &usageError{flagSuggestion(cmd, err)}
 	})
 	// Old flag names from CLI v0.1.0 keep working; help shows only the new names.
 	root.SetGlobalNormalizationFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
@@ -308,7 +315,7 @@ func (a *app) execute(args []string, asJSON bool) int {
 	stderr := a.stderr
 	root := newRoot(a)
 	root.SetArgs(args)
-	err := root.ExecuteContext(context.Background())
+	cmd, err := root.ExecuteContextC(context.Background())
 	if err == nil {
 		return exitcode.OK
 	}
@@ -317,12 +324,53 @@ func (a *app) execute(args []string, asJSON bool) int {
 		return exitcode.Failed
 	}
 	code, exit, msg := classify(err)
+	if code == "request_failed" && a.apiBase != "" {
+		msg += ". Check your connection and the API url " + a.apiBase + " (--api-url or LAUDRO_CLI_API_URL)."
+	}
 	if asJSON {
 		_ = json.NewEncoder(stderr).Encode(map[string]string{"code": code, "message": msg})
-	} else {
-		fmt.Fprintln(stderr, "laudro: "+msg)
+		return exit
+	}
+	fmt.Fprintln(stderr, "laudro: "+msg)
+	if exit == exitcode.Usage && cmd != nil && !strings.Contains(msg, "--help") {
+		fmt.Fprintf(stderr, "See `%s --help`.\n", cmd.CommandPath())
 	}
 	return exit
+}
+
+// rootSuggestion turns cobra's multi-line "Did you mean this?" for an unknown top command into
+// one line, like the one of a subcommand group.
+func rootSuggestion(msg string) string {
+	head, rest, ok := strings.Cut(msg, "\n\nDid you mean this?\n")
+	if !ok {
+		return msg
+	}
+	names := strings.Fields(rest)
+	if len(names) == 0 {
+		return head
+	}
+	return fmt.Sprintf("%s. Did you mean %q?", head, names[0])
+}
+
+// flagSuggestion adds "Did you mean --x?" to an unknown flag error when a flag of cmd is close.
+func flagSuggestion(cmd *cobra.Command, err error) error {
+	name, ok := strings.CutPrefix(err.Error(), "unknown flag: --")
+	if !ok {
+		return err
+	}
+	// A flag at most 2 edits away; on a tie the first one in name order.
+	best, bestD := "", 3
+	visit := func(f *pflag.Flag) {
+		if d := editDistance(name, f.Name); !f.Hidden && d < bestD {
+			best, bestD = f.Name, d
+		}
+	}
+	cmd.Flags().VisitAll(visit)
+	cmd.InheritedFlags().VisitAll(visit)
+	if best == "" {
+		return err
+	}
+	return fmt.Errorf("%w. Did you mean --%s?", err, best)
 }
 
 func classify(err error) (code string, exit int, msg string) {
@@ -332,7 +380,7 @@ func classify(err error) (code string, exit int, msg string) {
 	case errors.As(err, &ce):
 		return ce.code, ce.exit, ce.msg
 	case errors.As(err, &ue), strings.HasPrefix(err.Error(), "unknown command"):
-		return "usage", exitcode.Usage, err.Error()
+		return "usage", exitcode.Usage, rootSuggestion(err.Error())
 	default:
 		return "failed", exitcode.Failed, err.Error()
 	}

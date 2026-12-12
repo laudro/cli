@@ -169,6 +169,9 @@ func jsonCases() map[string]jsonCase {
 		"update": {run: func(t *testing.T) (int, string, string) {
 			return newSelf(t, "linux").run("update", "--json")
 		}},
+		"status": {run: func(t *testing.T) (int, string, string) {
+			return signedInEnv(t).run("status", "--dir", t.TempDir(), "--json")
+		}},
 		"link": {run: func(t *testing.T) (int, string, string) {
 			return signedInEnv(t).run("link", "--resto", rid, "--dir", t.TempDir(), "--json")
 		}},

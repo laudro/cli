@@ -38,13 +38,48 @@ laudro doctor
 skill for coding agents. Then you, or your coding agent, build the site. The site comes from
 [laudro/site-base](https://github.com/laudro/site-base).
 
+Without `--resto`, `laudro init` shows your restos and asks which one to use (at a terminal only).
+
 Run `laudro --help` to see every command.
+
+## Work in a site folder
+
+`laudro init` writes the resto of the site to `.env.local`. Commands that you run in the site
+folder (`lang`, `requests list`, `demo reset`, `demo flip`, `site create`, `site manage-path`) use
+it, so you do not need `--resto`. The order is: `--resto`, then `LAUDRO_RESTO_ID` in the shell, then
+`.env.local` (or `.env`). The command names the resto on stderr before it acts.
+
+```sh
+laudro status          # who is signed in, and what this folder is linked to
+laudro link            # connect a cloned site folder to a resto (writes .env.local)
+laudro requests list   # uses the resto of this folder
+```
+
+## Call the API
+
+`laudro api` calls any route of the manage API with your token. The path is relative to
+`/manage/v1`.
+
+```sh
+laudro api GET /me
+laudro api GET /restaurants
+laudro api POST /organisations --data '{"name":"Client Ltd"}' --yes
+```
+
+Every method but GET changes data. It asks first, or needs `--yes` without a terminal.
+
+## Report a bug
+
+`laudro issue` opens a GitHub issue with your CLI version and system filled in. The issue is
+public: do not paste a secret into it.
 
 ## JSON output
 
 Add `--json` to a command to get its result as JSON on stdout, for scripts.
 Every `--json` output uses camelCase keys, for example `defaultLang`.
 Errors go to stderr as `{"code": ..., "message": ...}`, and the exit code is not 0.
+With `--json` the CLI never asks a question: a command that needs an answer fails and says which
+flag to pass. This makes `--json` safe for scripts and coding agents.
 
 ## Build from source
 

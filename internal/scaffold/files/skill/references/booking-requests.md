@@ -4,7 +4,7 @@ description: How to read the booking mode, list booking times and post booking, 
 
 # Booking requests
 
-A booking form sends a request. It does not make a reservation. Staff confirm later.
+A booking form sends a request. It does not make a reservation. Staff confirm later. For a table confirmed at once, see [Instant reservations](instant-reservations.md); use it only where `instantFor` is true, and keep this form as the fallback.
 
 ## Rules
 
@@ -18,10 +18,10 @@ A booking form sends a request. It does not make a reservation. Staff confirm la
   - `null`: no booking is set up; show the contact details.
 - Respect `min_party`, `max_party`, `min_lead_minutes` and `max_days_ahead`. The site kit has `partyLimits`, `clampParty`, `bookingDays` and `bookingSlots`; use `booking_hours` for the slots.
 - For the time select, call `booking.times({ date, location_id?, party_size?, lang? })`. `note` comes in `lang`, like the hours notes. Always pass `lang`. Without it, the notes and labels are in Estonian (`et`). The end of the booking hours is a valid start time (booking hours 11:00 to 20:00 allow 20:00). With no booking hours, the opening hours decide and the closing time is not valid.
-- A date or time outside the booking hours is a `422` with field errors. A location that takes no requests is `409`. Map field errors to the form fields with `LaudroApiError.fieldErrors`. Show each `errors[].message` next to its field. `detail` is for the whole form: it names the fields when more than one fails, and can say more (for `invalid_phone` it gives the phone format). Each `errors[]` entry has `path`, `code`, a plain English `message` (`Required`, `Must be at least 1`) and `minimum` or `maximum` for a size error. For your own texts, map `code`, not `message`. Format codes are zod codes (`too_small`, `too_big`, `invalid_type`, `invalid_format`). The stable field codes are `closed`, `outside_hours`, `past`, `too_far`, `too_soon`, `out_of_range`, `invalid_date` and `invalid_phone` (the phone is too short or not valid).
+- A date or time outside the booking hours is a `422` with field errors. A location that takes no requests is `409`. Map field errors to the form fields with `LaudroApiError.fieldErrors`. Show each `errors[].message` next to its field. `detail` is for the whole form: it names the fields when more than one fails, and can say more (for `invalid_phone` it gives the phone format). Each `errors[]` entry has `path`, `code`, a plain English `message` (`Required`, `Must be at least 1`) and `minimum` or `maximum` for a size error. For your own texts, map `code`, not `message`. Format codes are zod codes (`too_small`, `too_big`, `invalid_type`, `invalid_format`). The stable field codes are `closed`, `outside_hours`, `past`, `too_far`, `too_soon`, `out_of_range`, `off_grid` (the time is between two booking-time steps), `invalid_date` and `invalid_phone` (the phone is too short or not valid).
 - Format errors (phone, email, a missing or bad field) come together in one `422`. The booking rules are checked only after the format is valid. The booking rules (`closed`, `outside_hours`, `too_soon`, `out_of_range` for party size, and so on) are checked one at a time. The API returns only the first rule that fails, so fix it and send again to see the next one.
 - The API limits form posts to 5 a minute and 20 a day, per visitor IP, per site and per form. A 429 has `Retry-After` (seconds until the window ends); the SDK waits only up to 5 s, and `createFormHandler` passes the header on. Test with curl: wait a minute after 5 posts.
-- The API checks that the time is inside the booking hours and after the lead time. It does not check the time grid (`step_minutes`) of `booking.times`, so any `HH:MM` inside the hours is accepted. Offer the times from `booking.times`, so the guest picks a real slot.
+- The API checks that the time is inside the booking hours, after the lead time and on the time grid: a start time must be one of the `step_minutes` steps of `booking.times`, counted from midnight. A time between two steps, such as 18:07, gets a 422 with the code `off_grid` on `time`. Offer the times from `booking.times`, so the guest picks a real slot.
 
 ## Forms are always posted to your own route
 

@@ -5,7 +5,7 @@
     "asset": "site-base-v0.2.0.tar.gz",
     "sha256": "10367039ff27356b693f18c3bd8356e5adfd9615716cf080ee3fb88f1b68a47c"
   },
-  "skill": { "npm": "@laudrohq/skill", "version": "0.1.2", "integrity": "sha512-XsYlWDVDGxYyYrBV6RugTnZ/pHM11dZm+qzcDBZVu8SC4sRpcAhCe7YKU/I/oPq+xlxo/lkfLzAA9oiPKuPhbg==" },
+  "skill": { "npm": "@laudrohq/skill", "version": "0.3.0", "integrity": "sha512-bIG2YFP4uaHJkarwvJ1Hn4Kk5ekB6Y/TK0nYzvezHNYNpwNsvTaN57lKoc2iaJLycwDGLs2O92AhM4w1dB/TNg==" },
   "sitePacks": {
     "npm": "@laudrohq/site-kit",
     "version": "0.13.0",

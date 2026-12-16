@@ -55,6 +55,21 @@ laudro link            # connect a cloned site folder to a resto (writes .env.lo
 laudro requests list   # uses the resto of this folder
 ```
 
+`laudro status` also shows the booking mode of each location of the site: `instant` (with the
+largest party) or `request`.
+
+## Check instant reservations
+
+```sh
+laudro reservations check                                   # tomorrow, 2 guests
+laudro reservations check --date 2026-12-01 --party 6 --location <id> --json
+```
+
+It asks the site API (`GET /v1/reservations/availability`, with the site secret of the folder)
+which times a guest could book instantly. It prints the times, or why there are none: the
+location takes requests only, instant booking is paused or not available now, or the party is too
+large. It is read-only: it never books a table and sends nothing to a guest.
+
 ## Call the API
 
 `laudro api` calls any route of the manage API with your token. The path is relative to

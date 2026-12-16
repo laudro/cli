@@ -23,20 +23,21 @@ func (a *app) statusCmd() *cobra.Command {
 
 // statusOut is `status --json`. auth is signedIn, notSignedIn, tokenRefused or apiUnreachable.
 type statusOut struct {
-	Version       string `json:"version"`
-	OS            string `json:"os"`
-	Arch          string `json:"arch"`
-	APIURL        string `json:"apiUrl"`
-	Auth          string `json:"auth"`
-	TokenSource   string `json:"tokenSource"`
-	UserID        string `json:"userId"`
-	Dir           string `json:"dir"`
-	SiteFolder    bool   `json:"siteFolder"`
-	RestoID       string `json:"restoId"`
-	RestoSource   string `json:"restoSource"`
-	SiteID        string `json:"siteId"`
-	SiteSecretSet bool   `json:"siteSecretSet"`
-	Next          string `json:"next"`
+	Version       string            `json:"version"`
+	OS            string            `json:"os"`
+	Arch          string            `json:"arch"`
+	APIURL        string            `json:"apiUrl"`
+	Auth          string            `json:"auth"`
+	TokenSource   string            `json:"tokenSource"`
+	UserID        string            `json:"userId"`
+	Dir           string            `json:"dir"`
+	SiteFolder    bool              `json:"siteFolder"`
+	RestoID       string            `json:"restoId"`
+	RestoSource   string            `json:"restoSource"`
+	SiteID        string            `json:"siteId"`
+	SiteSecretSet bool              `json:"siteSecretSet"`
+	Booking       []locationBooking `json:"booking"`
+	Next          string            `json:"next"`
 }
 
 func (a *app) overview(cmd *cobra.Command, _ []string) error {
@@ -54,6 +55,15 @@ func (a *app) overview(cmd *cobra.Command, _ []string) error {
 		s.RestoID, s.RestoSource = env.get("LAUDRO_RESTO_ID"), env.source("LAUDRO_RESTO_ID")
 		s.SiteID = env.get("LAUDRO_SITE_ID")
 		s.SiteSecretSet = env.get("LAUDRO_SITE_SECRET") != ""
+	}
+	s.Booking = []locationBooking{}
+	if s.SiteFolder && s.SiteSecretSet {
+		// Best effort: status always exits 0, so a failed read just shows no booking row.
+		if base, secret := a.siteBase(dir); base != "" {
+			if m, merr := a.bookingModes(cmd.Context(), base, secret); merr == nil {
+				s.Booking = m
+			}
+		}
 	}
 	switch {
 	case s.Auth == "notSignedIn" || s.Auth == "tokenRefused":
@@ -97,6 +107,13 @@ func (a *app) overview(cmd *cobra.Command, _ []string) error {
 			secret = o.ok("set") + o.dim(" ("+env.source("LAUDRO_SITE_SECRET")+")")
 		}
 		row("Secret", secret)
+	}
+	for i, m := range s.Booking {
+		label := ""
+		if i == 0 {
+			label = "Booking"
+		}
+		row(label, m.LocationID+o.dim(": ")+m.text())
 	}
 	fmt.Fprintln(a.stdout)
 	a.next(s.Next, "")

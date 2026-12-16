@@ -165,6 +165,16 @@
     "sendAnother": "Saada uus päring",
     "sendAnotherMessage": "Saada uus sõnum"
   },
+  "reservation": {
+    "submit": "Broneeri",
+    "confirmed": "Broneeritud! Sinu viide on {reference}. Saatsime kinnituse e-postile.",
+    "slotTaken": "Vabandust, see aeg sai just täis. Vali mõni teine aeg.",
+    "unavailable": "Kohene broneerimine ei ole praegu saadaval. Saada palun broneeringupäring.",
+    "tooLarge": "Nii suure seltskonna jaoks saada palun broneeringupäring.",
+    "recovering": "Kontrollime sinu broneeringut…",
+    "tryAgain": "Me ei saanud veel kinnitust, kas broneering läks läbi. Proovi palun uuesti. Topeltbroneeringut ei teki.",
+    "emailRequired": "Sisesta palun e-post. Saadame kinnituse sinna."
+  },
   "weekdaysOn": {
     "mon": "esmaspäeval",
     "tue": "teisipäeval",

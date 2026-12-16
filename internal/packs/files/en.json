@@ -165,6 +165,16 @@
     "sendAnother": "Send another request",
     "sendAnotherMessage": "Send another message"
   },
+  "reservation": {
+    "submit": "Book now",
+    "confirmed": "Booked! Your reference is {reference}. We sent a confirmation by email.",
+    "slotTaken": "Sorry, that time was just taken. Pick another time.",
+    "unavailable": "Instant booking is not available right now. Please send a booking request instead.",
+    "tooLarge": "For a group this size, please send a booking request.",
+    "recovering": "Checking your booking…",
+    "tryAgain": "We could not tell yet if your booking went through. Please try again. You will not be booked twice.",
+    "emailRequired": "Please enter your email. We send the confirmation there."
+  },
   "weekdaysOn": {
     "mon": "Monday",
     "tue": "Tuesday",

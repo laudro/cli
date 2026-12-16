@@ -171,14 +171,21 @@ export function sitemapPaths(
   return pages.map((p) => map.paths(p.key));
 }
 
-/** Links for /llms.txt: every page of the list (the same set as the sitemap), with its title. */
+/**
+ * Links for /llms.txt: every page of the list (the same set as the sitemap), with its title.
+ * A fixed page uses its label; a CMS page uses its CMS title from `titles` (key to title), else its key.
+ */
 export function llmsLinks(
   pages: readonly Page[] = PAGES,
   lang: SiteLang,
   site: RouteSite,
+  titles: Readonly<Record<string, string>> = {},
 ): { title: string; href: string }[] {
   const map = routesFor(site, pages);
-  return pages.map((p) => ({ title: pageLabel(p.key, lang, pages), href: map.path(p.key, lang) }));
+  return pages.map((p) => ({
+    title: p.label ? pageLabel(p.key, lang, pages) : (titles[p.key] ?? p.key),
+    href: map.path(p.key, lang),
+  }));
 }
 
 /**

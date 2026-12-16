@@ -16,6 +16,7 @@ The pages are plain on purpose. They are semantic HTML with no CSS. They show al
 - `src/lib/`: the data layer. `laudro.ts` is the one Laudro client. `data.ts` has the cached reads. `routes.ts` has `PAGES`, the one list of pages; the URLs, nav and sitemap follow it. `paused.ts` handles a paused restaurant. To add a fixed page, see "Add a fixed page" below.
 - `src/app/api/`: the site's own server routes. The browser posts forms here. These routes call Laudro with the secret.
   - `booking`, `event-request`, `contact`: form handlers.
+  - `reservations`, `reservations/availability`: instant booking (see "Instant booking" below).
   - `guest-booking/cancel`, `guest-booking/change`: the guest manage link (the page is `/{lang}/booking/{token}`; `laudro init` sets that path as the site's guest booking page path, which `laudro site manage-path <path>` changes and the developer site shows; page file `src/app/[lang]/booking/[token]/page.tsx`). The token is a credential: keep the page `noindex`, keep `Referrer-Policy: no-referrer` in `next.config.ts`, load no third-party script there, and never log or echo the token.
   - `form-token`: signs the anti-spam form token.
   - `revalidate`, `laudro-webhook`: content webhooks.
@@ -32,6 +33,17 @@ The pages are plain on purpose. They are semantic HTML with no CSS. They show al
   - A CMS page's `seo.title` is the full `<title>`; the site uses it as is. Without it, the page title gets the site name added.
   - A CMS page with no entry in `PAGES` is not in the sitemap, because the API has no list of CMS pages yet. Add it by hand to the `routes` list that `src/app/sitemap.ts` passes to `buildSitemap`, for example `{ paths: { et: "/gallery", en: "/en/gallery" } }` (`localePath` is from `@laudrohq/site-kit`).
 
+## Instant booking
+
+The owner turns instant booking on per location in the Laudro console. Nothing is set in the site. `src/app/[lang]/book/page.tsx` checks `instantFor(location)` (or the site, when the location says nothing): when it is true the page shows `src/components/InstantBookingForm.tsx` and the guest gets a confirmed table at once, with the confirmation by email. Otherwise it shows the request form as before.
+
+- Email is required for an instant booking (the confirmation and the manage link go there). Phone is optional.
+- The form posts to `/api/reservations` with one `Idempotency-Key` per form open, the same on every retry, so a retry never books twice. Keep that: do not generate a new key on a retry.
+- A taken time shows nearby times as buttons and keeps the input. A party over the instant maximum, or instant booking being off, shows the request form with a message. An unknown outcome tells the guest to check the email or call; it is never shown as booked.
+- Upgrade an older site: copy the two routes (`src/app/api/reservations/route.ts`, `src/app/api/reservations/availability/route.ts`), `src/components/InstantBookingForm.tsx`, the three new texts in `src/lib/lang.ts` and the `/book` page change; use `@laudrohq/sdk` 0.11 and `@laudrohq/site-kit` 0.13 or later.
+- Roll back: the owner switches the location back to request in the console. The site falls back by itself to the request form; no deploy is needed.
+- The site secret stays on the server: the browser calls only these two routes.
+
 ## Add a fixed page
 
 1. Add its entry to `PAGES` in `src/lib/routes.ts`: key, slug, label (`et` and `en`; other languages show the English one), `internal` folder, `nav`. `RouteKey` follows. Then restart `next dev` (see step 5).
@@ -45,7 +57,7 @@ The pages are plain on purpose. They are semantic HTML with no CSS. They show al
 - The site secret stays on the server. Never import `src/lib/laudro.ts` into a client component. Never put a secret in a `NEXT_PUBLIC_` variable.
 - The browser never calls the Laudro API. It calls `src/app/api/*`.
 - Do not change the webhook signature checks.
-- A booking is a request, not a confirmed reservation. The text must say so.
+- A booking from the request form is a request, not a confirmed reservation. The text must say so. Only the instant form (`InstantBookingForm`) may say a table is booked, and only after the API confirmed it.
 - Show only the allergens the API sends.
 - Read every restaurant text, price and opening hour from the API. Do not hard-code them.
 - Use the location `timezone` for hours and "open now".

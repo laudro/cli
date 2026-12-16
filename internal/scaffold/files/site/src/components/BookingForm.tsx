@@ -13,7 +13,7 @@ import {
   type SiteLang,
 } from "@laudrohq/site-kit";
 import { useLaudroForm } from "@laudrohq/site-kit/client";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { closedDayText, textsFor } from "@/lib/lang";
 import { Field, FormFooter, Honeypot, int, SentNotice, text } from "./form-parts";
 
@@ -27,6 +27,18 @@ export interface BookingDayChoice {
   /** Name of a public holiday on the day ("Christmas Eve"), in the page language. */
   holiday?: string;
 }
+
+/** What a guest already typed in the instant form; the request form starts with it on a fallback. */
+export interface BookingPrefill {
+  date?: string;
+  time?: string;
+  party_size?: number;
+  name?: string;
+  email?: string;
+  phone?: string;
+  note?: string;
+}
+export const BookingPrefillContext = createContext<BookingPrefill | null>(null);
 
 /** The days that are not before today in `timeZone`. */
 export function upcomingDays(
@@ -65,8 +77,9 @@ export function BookingForm({
 }) {
   const t = textsFor(lang);
   const idPrefix = useId();
+  const initial = useContext(BookingPrefillContext);
   const { min: minParty, max: maxParty } = partyLimits(booking);
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(initial?.date ?? "");
   // Same list as the server HTML on the first render; past days go after mount.
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => {
@@ -85,9 +98,13 @@ export function BookingForm({
       return () => clearTimeout(later);
     }
   }, [days, date]);
-  const [party, setParty] = useState(initialParty(minParty, maxParty));
+  const [party, setParty] = useState(
+    initial?.party_size
+      ? clampParty(initial.party_size, minParty, maxParty)
+      : initialParty(minParty, maxParty),
+  );
   const [answer, setAnswer] = useState<TimesAnswer | null>(null);
-  const [time, setTime] = useState("");
+  const [time, setTime] = useState(initial?.time ?? "");
   const lastRef = useRef<{ date: string; time: string; party_size: number } | null>(null);
   const [sent, setSent] = useState<{ date: string; time: string; party_size: number } | null>(null);
 
@@ -96,11 +113,14 @@ export function BookingForm({
     const q = new URLSearchParams(window.location.search);
     const asked = q.get("date");
     const guests = Number(q.get("guests"));
+    if (initial) return;
     const later = setTimeout(() => {
       if (asked && days.some((x) => x.iso === asked && !x.closed)) setDate(asked);
       if (Number.isInteger(guests) && guests > 0) setParty(clampParty(guests, minParty, maxParty));
     }, 0);
     return () => clearTimeout(later);
+    // `initial` is read once, on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days, minParty, maxParty]);
 
   const partyOk = Number.isInteger(party) && party >= minParty && party <= maxParty;
@@ -260,17 +280,17 @@ export function BookingForm({
         )}
       </Field>
       <Field name="name" label={d.form.name} error={errors.name} idPrefix={idPrefix} d={d}>
-        {(p) => <input {...p} type="text" required autoComplete="name" maxLength={200} />}
+        {(p) => <input {...p} type="text" required autoComplete="name" maxLength={200} defaultValue={initial?.name ?? ""} />}
       </Field>
       <Field name="phone" label={d.form.phone} error={errors.phone} idPrefix={idPrefix} d={d}>
-        {(p) => <input {...p} type="tel" autoComplete="tel" maxLength={40} />}
+        {(p) => <input {...p} type="tel" autoComplete="tel" maxLength={40} defaultValue={initial?.phone ?? ""} />}
       </Field>
       <Field name="email" label={d.form.email} error={errors.email} idPrefix={idPrefix} d={d}>
-        {(p) => <input {...p} type="email" autoComplete="email" maxLength={254} />}
+        {(p) => <input {...p} type="email" autoComplete="email" maxLength={254} defaultValue={initial?.email ?? ""} />}
       </Field>
       <p>{t.bookContactHint}</p>
       <Field name="note" label={d.form.note} error={errors.note} idPrefix={idPrefix} d={d}>
-        {(p) => <textarea {...p} rows={3} maxLength={2000} />}
+        {(p) => <textarea {...p} rows={3} maxLength={2000} defaultValue={initial?.note ?? ""} />}
       </Field>
       <Honeypot />
       <FormFooter d={d} status={status} message={message} label={d.form.sendBooking} />

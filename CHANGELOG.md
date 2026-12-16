@@ -7,6 +7,13 @@ release shows the same section as this file.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-16
+
+### Changed
+
+- `laudro init` scaffolds site-base 0.2.0. The booking page shows the instant booking form when
+  the restaurant turns instant reservations on. New sites use sdk 0.11.0 and site-kit 0.13.0.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

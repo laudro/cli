@@ -1,6 +1,6 @@
 {
   "name": "@laudro/site-base",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
@@ -16,8 +16,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@laudrohq/sdk": "^0.10.3",
-    "@laudrohq/site-kit": "^0.12.3",
+    "@laudrohq/sdk": "^0.11.0",
+    "@laudrohq/site-kit": "^0.13.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -29,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^10.15.0",
     "eslint-config-next": "16.4.6",
+    "happy-dom": "^21.0.4",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"
   }

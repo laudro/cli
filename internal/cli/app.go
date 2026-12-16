@@ -274,7 +274,7 @@ func newRoot(a *app) *cobra.Command {
 		return pflag.NormalizedName(name)
 	})
 	root.AddCommand(newVersionCmd(), a.authCmd(), a.orgCmd(), a.restoCmd(), a.siteCmd(), a.langGroup(), a.demoCmd(), a.requestsCmd(), a.initCmd(), a.doctorCmd(), a.updateCmd(),
-		a.restaurantsCmd(), a.sitesCmd(), a.webhookCmd(), a.linkCmd(), a.statusCmd(), a.apiCmd(), a.issueCmd())
+		a.restaurantsCmd(), a.sitesCmd(), a.webhookCmd(), a.linkCmd(), a.statusCmd(), a.apiCmd(), a.issueCmd(), a.reservationsCmd())
 	return root
 }
 

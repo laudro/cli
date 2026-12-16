@@ -173,6 +173,10 @@ func jsonCases() map[string]jsonCase {
 			return signedInEnv(t).run("status", "--dir", t.TempDir(), "--json")
 		}},
 		// The answer of the API, passed through as it came.
+		"reservations check": {run: func(t *testing.T) (int, string, string) {
+			e, dir := resEnv(t, bookingBody(), okAvail)
+			return e.run("reservations", "check", "--dir", dir, "--json")
+		}},
 		"api":   {run: envRun("api", "GET", "/me", "--json")},
 		"issue": {run: envRun("issue", "--no-browser", "--json")},
 		"link": {run: func(t *testing.T) (int, string, string) {

@@ -55,6 +55,11 @@ export const T = {
     menuTitle: "Menüü",
     bookNotConfirmed:
       "See on broneeringusoov, mitte kinnitatud broneering. Laud on sinu jaoks broneeritud alles siis, kui oleme soovi kinnitanud.",
+    llmsInstant:
+      "Laua saab broneerida veebis kohe: aeg kinnitatakse e-kirjaga, ootamata personali.",
+    bookInstantIntro: "Vali aeg ja broneeri laud kohe. Kinnituse saad e-kirjaga.",
+    bookUnknownHint:
+      "Vaata oma e-posti: kui kinnitus on kohal, on laud broneeritud. Muidu proovi uuesti või helista:",
     bookingHours: "Broneerimise ajad",
     phone: "Telefon",
     email: "E-post",
@@ -143,6 +148,11 @@ export const T = {
     menuTitle: "Menu",
     bookNotConfirmed:
       "This is a booking request, not a confirmed reservation. The table is yours only when we confirm the request.",
+    llmsInstant:
+      "Tables can be booked online at once: the time is confirmed by email with no staff step.",
+    bookInstantIntro: "Pick a time and book your table at once. We email you the confirmation.",
+    bookUnknownHint:
+      "Check your email: if the confirmation is there, your table is booked. Otherwise try again or call:",
     bookingHours: "Booking hours",
     phone: "Phone",
     email: "Email",

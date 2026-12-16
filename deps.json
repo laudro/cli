@@ -1,9 +1,9 @@
 {
   "site": {
     "github": "laudro/site-base",
-    "ref": "v0.1.1",
-    "asset": "site-base-v0.1.1.tar.gz",
-    "sha256": "c387283964090c5fb1a737575b44d99bcd3f0d88955c69e7c24fca4d81d6c0dd"
+    "ref": "v0.2.0",
+    "asset": "site-base-v0.2.0.tar.gz",
+    "sha256": "10367039ff27356b693f18c3bd8356e5adfd9615716cf080ee3fb88f1b68a47c"
   },
   "skill": { "npm": "@laudrohq/skill", "version": "0.1.2", "integrity": "sha512-XsYlWDVDGxYyYrBV6RugTnZ/pHM11dZm+qzcDBZVu8SC4sRpcAhCe7YKU/I/oPq+xlxo/lkfLzAA9oiPKuPhbg==" },
   "sitePacks": {
@@ -14,7 +14,7 @@
   },
   "manageOpenAPI": { "npm": "@laudrohq/contracts", "version": "0.3.0", "integrity": "sha512-YYB3bZEVxVXgW+eBsF9eODdaJWCHUO70cj7B8ZFaufVvn9IU79/tYlOnFcThXkHJVtYyIhUIVLrrsPybat8vOg==" },
   "versions": {
-    "sdk": { "version": "0.10.3" },
-    "siteKit": { "version": "0.12.3" }
+    "sdk": { "version": "0.11.0" },
+    "siteKit": { "version": "0.13.0" }
   }
 }

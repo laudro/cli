@@ -46,6 +46,37 @@ describe("llms.txt", () => {
     expect(calls.map((c) => c.url.pathname)).toContain("/v1/menus");
   });
 
+  it("lists a CMS page by its CMS title, and by its key when the title cannot be read", async () => {
+    const api = {
+      "/site": { body: SITE },
+      "/locations": { body: { locations: [] } },
+      "/hours": { body: { locations: [] } },
+      "/menus": { body: { menus: [] } },
+      "/lunch": {
+        body: { week: "2026-W01", location_id: null, days: [], next_date: null, lang: "et" },
+      },
+      "/booking": { body: { mode: null, locations: [], lang: "et" } },
+    };
+    stubApi({ ...api, "/pages/meist": { body: { key: "meist", title: "Meist lähemalt" } } });
+    let { GET } = await import("@/app/llms.txt/route");
+    let res = await GET();
+    let text = await res.text();
+    expect(res.status).toBe(200);
+    expect(text).toContain("- Meist lähemalt: http://site.test/about");
+    expect(text).not.toContain("- meist:");
+    expect(text).toContain("- Menüü: http://site.test/menu");
+    noSecret(text);
+
+    // No published page (404): still listed, by its key.
+    stubApi(api);
+    vi.resetModules();
+    ({ GET } = await import("@/app/llms.txt/route"));
+    res = await GET();
+    text = await res.text();
+    expect(res.status).toBe(200);
+    expect(text).toContain("- meist: http://site.test/about");
+  });
+
   it("lists a special day 7+ days ahead and the next lunch day when today has none", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-21T10:00:00Z")); // a Saturday
@@ -133,7 +164,21 @@ describe("llmsLinks", () => {
     const links = llmsLinks(PAGES, "en", { default_lang: "et", languages: ["et", "en"] });
     expect(links).toHaveLength(PAGES.length);
     expect(links).toContainEqual({ title: "Menu", href: "/en/menu" });
+    // Without a CMS title the key is the fallback.
     expect(links).toContainEqual({ title: "meist", href: "/en/about" });
+  });
+
+  it("lists a CMS page by its CMS title and keeps the fixed labels", async () => {
+    const { llmsLinks, PAGES } = await import("@/lib/routes");
+    const links = llmsLinks(
+      PAGES,
+      "en",
+      { default_lang: "et", languages: ["et", "en"] },
+      { meist: "About us", menu: "Ignored" },
+    );
+    expect(links).toContainEqual({ title: "About us", href: "/en/about" });
+    expect(links).toContainEqual({ title: "Menu", href: "/en/menu" });
+    expect(links.map((l) => l.title)).not.toContain("meist");
   });
 
   it("follows the PAGES list passed in", async () => {

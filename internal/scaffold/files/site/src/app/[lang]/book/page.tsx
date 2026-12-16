@@ -1,6 +1,7 @@
 import {
   bookingDayCount,
   bookingDays,
+  instantFor,
   formatTime,
   groupWeeklyDetailed,
   telHref,
@@ -9,6 +10,7 @@ import {
 } from "@laudrohq/site-kit";
 import type { Metadata } from "next";
 import { BookingForm } from "@/components/BookingForm";
+import { InstantBookingForm } from "@/components/InstantBookingForm";
 import { SiteNav } from "@/components/SiteNav";
 import { getBooking, getBookingHours, getSite, getToday } from "@/lib/data";
 import { type LangParams, textsFor } from "@/lib/lang";
@@ -62,11 +64,16 @@ export default async function BookPage({ params }: LangParams) {
     const slot = bookingSlots.find((s) => s.weekday === h.weekday);
     if (slot) slot.intervals.push({ opens: h.opens, closes: h.closes });
     else
-      bookingSlots.push({ weekday: h.weekday, intervals: [{ opens: h.opens, closes: h.closes }] });
+      bookingSlots.push({
+        weekday: h.weekday,
+        intervals: [{ opens: h.opens, closes: h.closes }],
+      });
   }
   bookingSlots.sort((a, b) => a.weekday - b.weekday);
   const phone = main?.phone ?? site.contact.phone;
   const takesRequests = main?.mode === "request" || main?.mode === "both";
+  // The location's own setting wins over the site's; request-only and provider keep their meaning.
+  const instant = !!main && instantFor(main.reservations ? main : site);
   const providerUrl = main?.mode === "provider" || main?.mode === "both" ? main.provider_url : null;
 
   return (
@@ -74,7 +81,7 @@ export default async function BookPage({ params }: LangParams) {
       <SiteNav lang={lang} alt={hrefs("book", site)} />
       <main>
         <h1>{t.bookTitle}</h1>
-        <p>{t.bookNotConfirmed}</p>
+        <p>{instant ? t.bookInstantIntro : t.bookNotConfirmed}</p>
         {!main ? <p>{t.bookNone}</p> : null}
         {main ? (
           <section>
@@ -111,7 +118,29 @@ export default async function BookPage({ params }: LangParams) {
             </a>
           </p>
         ) : null}
-        {takesRequests ? (
+        {main && instant ? (
+          <section>
+            <InstantBookingForm
+              lang={lang}
+              messages={siteMessages(lang)}
+              days={days}
+              timeZone={site.timezone}
+              booking={main}
+              fallback={
+                <section>
+                  <p>{t.bookNotConfirmed}</p>
+                  <BookingForm
+                    lang={lang}
+                    messages={siteMessages(lang)}
+                    days={days}
+                    timeZone={site.timezone}
+                    booking={main}
+                  />
+                </section>
+              }
+            />
+          </section>
+        ) : takesRequests ? (
           <section>
             <p>{t.bookIntro}</p>
             <BookingForm

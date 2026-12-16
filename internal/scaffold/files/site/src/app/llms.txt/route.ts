@@ -1,5 +1,6 @@
 import {
   addDays,
+  instantFor,
   addIsoWeeks,
   buildLlmsTxt,
   hasLunchFrom,
@@ -7,6 +8,8 @@ import {
   isoWeek,
   word,
 } from "@laudrohq/site-kit";
+import { LaudroApiError } from "@laudrohq/sdk/next";
+import { textsFor } from "@/lib/lang";
 import { closedCopy } from "@/lib/paused";
 import { getLaudro } from "@/lib/laudro";
 import { HOURS_DAYS } from "@/lib/data";
@@ -75,11 +78,29 @@ export async function GET(): Promise<Response> {
       },
     });
     const base = siteUrl();
-    const pages = llmsLinks(PAGES, lang, routeSite)
+    // The CMS title of each CMS page; a page that cannot be read (404/400) keeps its key.
+    const titles: Record<string, string> = {};
+    await Promise.all(
+      PAGES.filter((p) => !("internal" in p)).map(async (p) => {
+        try {
+          const page = await laudro.page(p.key, { lang });
+          if (page.title) titles[p.key] = page.title;
+        } catch (e) {
+          if (!(e instanceof LaudroApiError && (e.status === 404 || e.status === 400))) throw e;
+        }
+      }),
+    );
+    const pages = llmsLinks(PAGES, lang, routeSite, titles)
       .map((l) => `- ${l.title}: ${base}${l.href === "/" ? "" : l.href}`)
       .join("\n");
-    const text = `${body.trimEnd()}\n\n## ${word(lang, "llms.pages")}\n\n${pages}\n`;
-    return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } });
+    const main = booking.locations[0];
+    const instant = instantFor(main?.reservations ? main : site)
+      ? `\n\n${textsFor(lang).llmsInstant}`
+      : "";
+    const text = `${body.trimEnd()}${instant}\n\n## ${word(lang, "llms.pages")}\n\n${pages}\n`;
+    return new Response(text, {
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
   } catch {
     return new Response("Temporarily unavailable\n", {
       status: 503,

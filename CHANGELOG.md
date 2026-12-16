@@ -7,8 +7,14 @@ release shows the same section as this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
 ### Added
 
+- `laudro reservations check` shows which times a guest could book instantly for a
+  location, a date and a party size. It is read-only: it never books a table and sends nothing to guests.
+- `laudro status` shows the booking mode of each location, when you are signed in and the folder is
+  linked to a resto.
 - `laudro link` connects a site folder to a resto, for example a site you cloned on a new computer.
   It makes a new site and writes `LAUDRO_RESTO_ID`, `LAUDRO_SITE_ID` and `LAUDRO_SITE_SECRET` to
   `.env.local`. It keeps the other lines and never prints the secret.
@@ -26,6 +32,7 @@ release shows the same section as this file.
 
 ### Changed
 
+- The site language packs come from `@laudrohq/site-kit` 0.13.0.
 - You do not need to give `--resto` every time. `site create`, `demo reset`, `demo flip`,
   `requests list`, `site manage-path` and `lang` take the resto from `LAUDRO_RESTO_ID` in the
   shell, then from `.env.local` (or `.env`) in the site folder. At a terminal, with no resto found,

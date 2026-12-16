@@ -8,8 +8,8 @@
   "skill": { "npm": "@laudrohq/skill", "version": "0.1.2", "integrity": "sha512-XsYlWDVDGxYyYrBV6RugTnZ/pHM11dZm+qzcDBZVu8SC4sRpcAhCe7YKU/I/oPq+xlxo/lkfLzAA9oiPKuPhbg==" },
   "sitePacks": {
     "npm": "@laudrohq/site-kit",
-    "version": "0.12.3",
-    "integrity": "sha512-i2NqHacyoddd/Pg224jyE7Zv4JNE3tuChXTulfXr81dj9PCs98kJ8kJUWrfSzhOObiNhPa7V7yUIOlxoZSKVzw==",
+    "version": "0.13.0",
+    "integrity": "sha512-/dQZYYCl3mxWnCmSZMBi093karRmH1h+Pe2OeXdM0v/gGdLnOxlXVnrYMQ0iOCmTrSBkCnDftGkCeKcsiXWVTw==",
     "dir": "dist/messages"
   },
   "manageOpenAPI": { "npm": "@laudrohq/contracts", "version": "0.3.0", "integrity": "sha512-YYB3bZEVxVXgW+eBsF9eODdaJWCHUO70cj7B8ZFaufVvn9IU79/tYlOnFcThXkHJVtYyIhUIVLrrsPybat8vOg==" },

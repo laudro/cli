@@ -165,6 +165,16 @@
     "sendAnother": "Lähetä uusi pyyntö",
     "sendAnotherMessage": "Lähetä uusi viesti"
   },
+  "reservation": {
+    "submit": "Varaa heti",
+    "confirmed": "Varattu! Varausnumerosi on {reference}. Lähetimme vahvistuksen sähköpostiisi.",
+    "slotTaken": "Valitettavasti aika meni juuri. Valitse toinen aika.",
+    "unavailable": "Pikavaraus ei ole nyt käytettävissä. Lähetä sen sijaan varauspyyntö.",
+    "tooLarge": "Näin suurelle seurueelle lähetä varauspyyntö.",
+    "recovering": "Tarkistamme varaustasi…",
+    "tryAgain": "Emme vielä tiedä, onnistuiko varaus. Yritä uudelleen. Samaa varausta ei tehdä kahdesti.",
+    "emailRequired": "Anna sähköpostiosoite. Lähetämme vahvistuksen sinne."
+  },
   "weekdaysOn": {
     "mon": "maanantaina",
     "tue": "tiistaina",

@@ -7,6 +7,13 @@ release shows the same section as this file.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-16
+
+### Changed
+
+- `laudro init` adds the `laudro` skill 0.3.0, which teaches instant reservations next to booking
+  requests.
+
 ## [0.5.1] - 2026-12-16
 
 ### Changed

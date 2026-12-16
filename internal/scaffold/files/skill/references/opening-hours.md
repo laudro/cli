@@ -17,19 +17,47 @@ Read hours from `hours({ from, to })`. Do not hard-code them and do not work the
 
 ## Open now
 
-The API does not answer "open now?". Fetch from yesterday, so an interval that started yesterday and runs past midnight is in the data, then ask:
+The API does not answer "open now?". Work it out in the browser, never on the server: a cached page keeps an old "open" or "closed" for minutes. Fetch from yesterday, so an interval that started yesterday and runs past midnight is in the data.
 
-```ts
-import { addDays, isoDateIn } from "@laudrohq/site-kit";
-import { openNow } from "@laudrohq/sdk/next";
+The page fetches the hours (`hoursRange` gives the range) and passes them to a client component:
 
-const site = await laudro.site();
-const today = isoDateIn(site.timezone);
-const res = await laudro.hours({ from: addDays(today, -1), to: addDays(today, 13) });
-const status = openNow(res.locations[0]!); // { open, closes_at, next_opens_at }
+```tsx
+import { hoursRange } from "@laudrohq/site-kit";
+import { OpenBadge } from "@/components/OpenBadge";
+
+export default async function Home() {
+  const site = await laudro.site();
+  const res = await laudro.hours(hoursRange(site.timezone));
+  const loc = res.locations[0];
+  return (
+    <header>{loc ? <OpenBadge hours={loc} timeZone={loc.timezone} lang={lang} /> : null}</header>
+  );
+}
 ```
 
-`openNow(hours, now, kind)` takes a kind: `open` (default), `kitchen`, `booking` or `lunch`. The site kit has the same rule as `openStatus` (it also runs in client components), `describeOpenStatus` for the text, and `hoursRange` for the date range of a page.
+The component asks `openStatus` with the visitor's clock and the restaurant's time zone, and checks again every minute:
+
+```tsx
+"use client";
+import { useEffect, useState } from "react";
+import type { LocationHours } from "@laudrohq/contracts";
+import { describeOpenStatus, openStatus, type SiteLang } from "@laudrohq/site-kit";
+
+type Props = { hours: Pick<LocationHours, "days">; timeZone: string; lang: SiteLang };
+
+export function OpenBadge({ hours, timeZone, lang }: Props) {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  if (!now) return null; // no guess on the server
+  return <span>{describeOpenStatus(openStatus(hours, now), lang, timeZone, now)}</span>;
+}
+```
+
+`openStatus(hours, now, kind)` returns `{ open, closes_at, next_opens_at }` and takes a kind: `open` (default), `kitchen`, `booking` or `lunch`. `describeOpenStatus` makes the text ("Open until 22:00", "Opens tomorrow at 09:00"). The SDK has the same rule as `openNow` in `@laudrohq/sdk/next`, for server code only, such as a check in an API route.
 
 ## Showing the week
 

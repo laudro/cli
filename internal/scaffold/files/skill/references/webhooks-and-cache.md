@@ -47,3 +47,5 @@ import { expandCacheTags, verifyWebhook } from "@laudrohq/sdk/next";
 Never skip the signature check. Never log the body.
 
 Test the route on your machine: `laudro webhook send` signs a `content.updated` with `LAUDRO_WEBHOOK_SECRET` and posts it to the local site. A value in the shell wins over `.env.local`; `laudro doctor` warns when they differ. See `cli.md`. Page tags are per page, so test a CMS page with `--tags rb:pages:<key>`, for example `rb:pages:meist`. The tag uses the page key (in the `laudro init` template, the Estonian slug `meist`), not the `/en` slug. The template route (`createRevalidateHandler`) answers 200 with `{ revalidated, id }`, the list of revalidated tags.
+
+To see real data change, run `laudro demo flip --resto <id>` (demo only): it flips one dish and sends `rb:menus`.

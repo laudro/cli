@@ -1,20 +1,20 @@
 {
   "site": {
     "github": "laudro/site-base",
-    "ref": "v0.2.0",
-    "asset": "site-base-v0.2.0.tar.gz",
-    "sha256": "10367039ff27356b693f18c3bd8356e5adfd9615716cf080ee3fb88f1b68a47c"
+    "ref": "v0.3.0",
+    "asset": "site-base-v0.3.0.tar.gz",
+    "sha256": "cfcce7275198ed0cfb191aeef4da017be840ab45d101164244d3742f7f81dc05"
   },
   "skill": { "npm": "@laudrohq/skill", "version": "0.3.0", "integrity": "sha512-bIG2YFP4uaHJkarwvJ1Hn4Kk5ekB6Y/TK0nYzvezHNYNpwNsvTaN57lKoc2iaJLycwDGLs2O92AhM4w1dB/TNg==" },
   "sitePacks": {
     "npm": "@laudrohq/site-kit",
-    "version": "0.13.0",
-    "integrity": "sha512-/dQZYYCl3mxWnCmSZMBi093karRmH1h+Pe2OeXdM0v/gGdLnOxlXVnrYMQ0iOCmTrSBkCnDftGkCeKcsiXWVTw==",
+    "version": "0.14.0",
+    "integrity": "sha512-2pAetdKSY0soFsy87NWr+S5IZLvh6LmffKeb1qs3FBPW2mtQhtuonZE+4evAVzk01Z72gFeZ+cUQSfvkCZIxRg==",
     "dir": "dist/messages"
   },
   "manageOpenAPI": { "npm": "@laudrohq/contracts", "version": "0.3.0", "integrity": "sha512-YYB3bZEVxVXgW+eBsF9eODdaJWCHUO70cj7B8ZFaufVvn9IU79/tYlOnFcThXkHJVtYyIhUIVLrrsPybat8vOg==" },
   "versions": {
-    "sdk": { "version": "0.11.0" },
-    "siteKit": { "version": "0.13.0" }
+    "sdk": { "version": "0.12.0" },
+    "siteKit": { "version": "0.14.0" }
   }
 }

@@ -147,6 +147,7 @@
     "rateLimited": "Liiga palju päringuid. Proovi mõne minuti pärast uuesti.",
     "failed": "Saatmine ebaõnnestus. Proovi uuesti.",
     "failedCall": "Saatmine ebaõnnestus. Proovi uuesti või helista numbril {phone}.",
+    "expired": "Vorm on aegunud. Laadi leht uuesti ja saada vorm veel kord.",
     "eventDate": "Ürituse kuupäev",
     "guests": "Külaliste arv",
     "kind": "Ürituse liik",

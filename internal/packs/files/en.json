@@ -147,6 +147,7 @@
     "rateLimited": "Too many requests. Please try again in a few minutes.",
     "failed": "Sending failed. Please try again.",
     "failedCall": "Sending failed. Please try again or call {phone}.",
+    "expired": "This form has expired. Please reload the page and send it again.",
     "eventDate": "Event date",
     "guests": "Guests",
     "kind": "Type of event",

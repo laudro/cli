@@ -7,6 +7,13 @@ release shows the same section as this file.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-23
+
+### Fixed
+
+- `laudro init` scaffolds site-base 0.3.0, with sdk 0.12.0 and site-kit 0.14.0. A form that a guest
+  opened before the site secret changed (for example at go-live) still arrives after the change.
+
 ## [0.5.2] - 2026-12-16
 
 ### Changed

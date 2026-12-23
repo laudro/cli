@@ -147,6 +147,7 @@
     "rateLimited": "Liian monta pyyntöä. Yritä uudelleen muutaman minuutin kuluttua.",
     "failed": "Lähetys epäonnistui. Yritä uudelleen.",
     "failedCall": "Lähetys epäonnistui. Yritä uudelleen tai soita: {phone}.",
+    "expired": "Lomake on vanhentunut. Lataa sivu uudelleen ja lähetä lomake vielä kerran.",
     "eventDate": "Tapahtuman päivämäärä",
     "guests": "Vieraat",
     "kind": "Tapahtuman tyyppi",
